@@ -1491,7 +1491,7 @@ dialog.wide{width:min(980px,calc(100vw - 32px))}
 
   <div id="viewKpi" class="view" hidden>
     <div class="mhead"><div><h2>KPI</h2><p id="kpiSub"></p></div>
-      <div class="kpi-tools"><button class="btn" id="kpiCfgBtn" type="button" hidden>Items &amp; weights</button>
+      <div class="kpi-tools"><button class="btn" id="kpiPdfBtn" type="button" hidden>Export PDF</button><button class="btn" id="kpiCfgBtn" type="button" hidden>Items &amp; weights</button>
       <label class="field att-month" id="kpiMonthWrap"><span>Month</span><input type="month" id="kpiMonth"></label></div></div>
     <section class="stats" id="kpiStats" aria-label="KPI summary"></section>
     <div id="kpiList"></div>
@@ -5453,6 +5453,7 @@ function kpiCell(part){if(!part)return h("span",{"class":"kpi-st none",text:"—
 function renderKpi(){
   var host=clear($("kpiList")),st=clear($("kpiStats"));
   $("kpiCfgBtn").hidden=!isAdmin();
+  $("kpiPdfBtn").hidden=!(kpiEvaluator()&&!peerRater());
   if(!kpiEvaluator()){
     $("kpiMonthWrap").hidden=true;$("kpiSub").textContent="Your monthly evaluations, once management sends them to you";
     var mine=kpiRows.filter(function(r){return r.email===me.email&&r.released_at;});
@@ -7635,6 +7636,32 @@ function renderProj(){
   host.append(tsec);
 }
 
+
+/* final KPI report of the month as a PDF (the browser's Save as PDF): one table per department with the three parts, the final score and the rating */
+function exportKpiPdf(){
+  if(!kpiEvaluator()||peerRater())return;
+  var month=kpiMonth(),w=kpiW(),R=clear($("report")),list=kpiPeople().map(function(u){var r=kpiOf(u.email),f=kpiFinal(r);return {u:u,r:r,f:f,main:personDiscs(u.email)[0]||""};});
+  if(kpiF.disc)list=list.filter(function(x){return personDiscs(x.u.email).indexOf(kpiF.disc)>=0;});
+  if(!list.length){toast("No one to export",true);return;}
+  var pc=function(v){return v===null||v===undefined?"—":Math.round(v)+"%";},ps=function(r,k){return r&&r[k]&&r[k].done?kpiPartScore(r[k]):null;},nm=function(x){return x.u.name||x.u.email;};
+  var done=list.filter(function(x){return x.f.complete;}),avg=done.length?done.reduce(function(a,x){return a+x.f.score;},0)/done.length:null;
+  R.append(h("div",{"class":"rp-head"},h("div",{"class":"rp-logo",role:"img","aria-label":"IBIMS"}),h("div",{"class":"rp-title"},h("h1",{text:"KPI Final Report · "+kpiMonthName(month)}),
+    h("p",{text:list.length+" people · "+done.length+" complete"+(avg===null?"":" · average "+Math.round(avg)+"% ("+kpiRating(avg)+")")+" · HR "+w.hr+"% · Direct manager "+w.mgr+"% · Top / PM "+w.top+"% · Generated "+niceDate(today())+(me?" by "+(me.name||me.email):"")}))));
+  var groups=discGroups(list.slice().sort(function(a,b){return discIdx(a.main)-discIdx(b.main)||nm(a).localeCompare(nm(b));}));
+  groups.forEach(function(g){
+    var dn=g.items.filter(function(x){return x.f.complete;}),av=dn.length?dn.reduce(function(a,x){return a+x.f.score;},0)/dn.length:null,body=[];
+    g.items.forEach(function(x){var st=x.r&&x.r.released_at?"Sent":x.f.complete?"Complete":x.r?"In progress":"Not started";
+      body.push(h("tr",null,h("td",{text:nm(x)}),h("td",{text:roleName(x.u.role)}),h("td",{"class":"r",text:pc(ps(x.r,"hr"))}),h("td",{"class":"r",text:pc(ps(x.r,"mgr"))}),
+        kpiPartsFor(x.u.email).some(function(p){return p[0]==="top";})?h("td",{"class":"r",text:pc(ps(x.r,"top"))}):h("td",{"class":"r",text:"n/a"}),
+        h("td",{"class":"r"},h("b",{text:x.f.score===null?"—":Math.round(x.f.score)+"%"})),h("td",{text:x.f.score===null?"":kpiRating(x.f.score)}),h("td",{text:st})));});
+    body.push(h("tr",{"class":"rp-total"},h("td",{colspan:"5",text:"Average of complete forms ("+dn.length+" of "+g.items.length+")"}),h("td",{"class":"r",text:av===null?"—":Math.round(av)+"%"}),h("td",{text:av===null?"":kpiRating(av)}),h("td")));
+    R.append(h("div",{"class":groups.indexOf(g)?"rp-break":""},h("h3",{text:g.k?titleCase(g.k):"Others"}),rpTable(["Name","Position","HR","Direct manager","Top / PM","Final","Rating","Status"],[0,0,1,1,1,1,0,0],body)));});
+  R.append(h("p",{"class":"rp-foot",text:"Each part is the average of its items (1 to 5) shown as a percentage. The final score is weighted by the part weights above; it is shown for forms with every part submitted. Direct manager and Top / PM are the averages of all evaluations. Engineers have no Top / PM part."}));
+  document.body.classList.add("printing");var old=document.title;document.title="IBIMS KPI Final Report "+month;
+  var fin=function(){document.body.classList.remove("printing");document.title=old;window.removeEventListener("afterprint",fin);};
+  window.addEventListener("afterprint",fin);setTimeout(function(){try{window.print();}catch(e){fin();}},300);
+}
+(function(){var b=$("kpiPdfBtn");if(b)b.addEventListener("click",exportKpiPdf);})();
 (function(){var t=$("tabProj");if(!t)return;t.addEventListener("click",function(){setView("proj");loadProj();});})();
 /* keep the scroll position when a screen is redrawn (opening a row, switching a tab or a filter) */
 (function(){
