@@ -2017,7 +2017,9 @@ dialog.wide{width:min(980px,calc(100vw - 32px))}
 <script>
 (function(){
 "use strict";
-var DISC=[{k:"STRUCTURE",c:"STR"},{k:"ARCHITECTURE",c:"ARC"},{k:"ELECTRICAL",c:"ELE"},{k:"MECHANICAL",c:"MEC"}];
+var DISC=[{k:"STRUCTURE",c:"STR"},{k:"ARCHITECTURE",c:"ARC"},{k:"ELECTRICAL",c:"ELE"},{k:"MECHANICAL",c:"MEC"},{k:"COORDINATORS - R&D",c:"COR"},{k:"DISCIPLINE FREE",c:"FRE"}];
+var FREE={};
+var DISC_NAME={"COORDINATORS - R&D":"Coordinators - R&D","DISCIPLINE FREE":"Discipline Free"};
 var STATUS=["Not Started","In Progress","Comment","Next Day","Completed","Delayed","On Hold"];
 var STATUS_LABEL={"Next Day":"Move to next day"};
 var SCLS={"Not Started":"idle","In Progress":"info","Comment":"cmt","Next Day":"nxt","Completed":"ok","Delayed":"bad","On Hold":"warn"};
@@ -2078,7 +2080,8 @@ function actT(t){return roundsOf(t).reduce(function(a,r){return a+num(r.actual);
 function remaining(t){return t.status==="Completed"?0:Math.max(0,estT(t)-actT(t));}
 function overrun(t){return Math.max(0,actT(t)-estT(t));}
 function discCode(k){for(var i=0;i<DISC.length;i++)if(DISC[i].k===k)return DISC[i].c;return (k||"").slice(0,3);}
-function titleCase(k){return k?k.charAt(0)+k.slice(1).toLowerCase():"";}
+function titleCase(k){return k?(DISC_NAME[k]||k.charAt(0)+k.slice(1).toLowerCase()):"";}
+function discName(k,p){return k==="DISCIPLINE FREE"&&p&&FREE[p]?FREE[p]:titleCase(k);}
 function toast(msg,bad){var t=$("toast");t.textContent=msg;t.className=bad?"bad":"";t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.hidden=true;},4200);}
 
 /* ---------- filters ---------- */
@@ -2647,6 +2650,8 @@ function subscribe(){
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_team"},function(){teamLater();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_scope"},function(){teamLater();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_info"},function(){pjLater();})
+      .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_hours"},function(){pjLater();})
+      .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_free"},function(){teamLater();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_milestones"},function(){pjLater();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_team"},function(){pjLater();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_feedback"},function(){fbLater();})
@@ -6659,7 +6664,7 @@ function renderMgmt2(){
     return;}
   var st2=h("section",{"class":"stats mg-stats"});mgTiles(mgSum(rows),st2,rows,"All projects");host.append(st2);
   var grid=h("div",{"class":"mg-pgrid"});names.forEach(function(p){var c=mgProjCard(p||"No project",rows.filter(function(t){return (t.project||"")===p;}));
-    if(p)DISC.forEach(function(dd){var sr=teamSenior(p,dd.k),n=teamJuniors(p,dd.k).length;if(!sr&&!n)return;c.append(h("div",{"class":"tm-line"},h("strong",{text:titleCase(dd.k)}),sr?" · "+seniorName(sr):"",n?" · "+n+(n===1?" engineer":" engineers"):""));});
+    if(p)DISC.forEach(function(dd){var sr=teamSenior(p,dd.k),n=teamJuniors(p,dd.k).length;if(!sr&&!n)return;c.append(h("div",{"class":"tm-line"},h("strong",{text:discName(dd.k,p)}),sr?" · "+seniorName(sr):"",n?" · "+n+(n===1?" engineer":" engineers"):""));});
     c.addEventListener("click",function(){MG.open=p;MG.tt={q:"",s:"",n:25};render();try{window.scrollTo(0,0);}catch(e){}});grid.append(c);});
   host.append(h("div",{"class":"mg-sh top"},h("h3",{text:"Projects"}),h("p",{text:"Click a project for its details"})),grid);
   host.append(mgEngTable(rows,"Hours by engineer","All projects · sorted by actual hours"));
@@ -7275,7 +7280,7 @@ function mgTeamSec(p,pl){
   var sec=h("section",{"class":"panel mg-sec"},h("div",{"class":"mg-sh"},h("h3",{text:"Sections & teams"}),h("p",{text:"senior, team and summary of each section · same period as above"})));
   if(!secs.length){sec.append(h("p",{"class":"hint",text:"No sections yet. The project manager sets the seniors and teams in Project management."}));return sec;}
   if(MG.sec&&secs.indexOf(MG.sec)<0)MG.sec="";
-  sec.append(mgPick([["","All sections"]].concat(secs.map(function(d){return [d,titleCase(d)];})),MG.sec,function(v){MG.sec=v;render();}));
+  sec.append(mgPick([["","All sections"]].concat(secs.map(function(d){return [d,discName(d,p)];})),MG.sec,function(v){MG.sec=v;render();}));
   (MG.sec?[MG.sec]:secs).forEach(function(d){sec.append(tmBlock(p,d,pl.filter(function(t){return t.discipline===d;}),{plain:true,ro:true}));});
   return sec;}
 function mgTabs(){
@@ -7403,7 +7408,7 @@ function forMe(){
 var SCOPE={},TEAM=[],teamLoaded=false,tmBusy=false,tmSoon=null,hrOnly=null,tmOpt={};
 function scopeOf(p,d){return SCOPE[p+"|"+d]||"required";}
 function loadTeam(){if(!sb||!me)return Promise.resolve();
-  return Promise.all([run(sb.from("tt_team").select("*")),run(sb.from("tt_proj_scope").select("project,discipline,scope")).catch(function(){return [];})]).then(function(rr){var d=rr[0];SCOPE={};(rr[1]||[]).forEach(function(o){SCOPE[String(o.project)+"|"+String(o.discipline)]=String(o.scope);});TEAM=(d||[]).map(function(o){return {project:String(o.project),discipline:String(o.discipline),kind:String(o.kind),member:String(o.member),hours:(o.hours===null||o.hours===undefined)?null:num(o.hours)};});teamLoaded=true;render();},function(){teamLoaded=true;});}
+  return Promise.all([run(sb.from("tt_team").select("*")),run(sb.from("tt_proj_scope").select("project,discipline,scope")).catch(function(){return [];}),run(sb.from("tt_proj_free").select("project,name")).catch(function(){return [];})]).then(function(rr){var d=rr[0];FREE={};(rr[2]||[]).forEach(function(o){if(o.name)FREE[String(o.project)]=String(o.name);});SCOPE={};(rr[1]||[]).forEach(function(o){SCOPE[String(o.project)+"|"+String(o.discipline)]=String(o.scope);});TEAM=(d||[]).map(function(o){return {project:String(o.project),discipline:String(o.discipline),kind:String(o.kind),member:String(o.member),hours:(o.hours===null||o.hours===undefined)?null:num(o.hours)};});teamLoaded=true;render();},function(){teamLoaded=true;});}
 function teamLater(){if(tmSoon)clearTimeout(tmSoon);tmSoon=setTimeout(function(){tmSoon=null;if(!tmBusy)loadTeam();},800);}
 function teamSenior(p,d){var r=null;TEAM.forEach(function(x){if(x.project===p&&x.discipline===d&&x.kind==="senior")r=x;});return r;}
 function teamJuniors(p,d){return TEAM.filter(function(x){return x.project===p&&x.discipline===d&&x.kind==="junior";});}
@@ -7437,17 +7442,20 @@ function tmMemberCard(p,d,name,jr,rows){
 function tmBlock(p,d,rowsIn,opts){
   tmOpt=opts||{};
   var rows=rowsIn||S.tasks.filter(function(t){return t.project===p&&t.discipline===d;}),sr=teamSenior(p,d),jr=teamJuniors(p,d),blk=h("section",{"class":"tm-blk"}),m=tmSum(rows);
-  var head=h("div",{"class":"tm-head"},h("h4",{text:titleCase(d)}),canHoursReport()?h("button",{"class":"btn small",type:"button",onclick:function(){
-    var names=jr.map(function(x){return x.member;});if(sr&&seniorEng(sr))names.push(seniorEng(sr));openHours(today(),names,p+" · "+titleCase(d));}},"Daily report"):null);
+  var head=h("div",{"class":"tm-head"},h("h4",{text:discName(d,p)}),canHoursReport()?h("button",{"class":"btn small",type:"button",onclick:function(){
+    var names=jr.map(function(x){return x.member;});if(sr&&seniorEng(sr))names.push(seniorEng(sr));openHours(today(),names,p+" · "+discName(d,p));}},"Daily report"):null);
   var sc=scopeOf(p,d);
+  if(d==="DISCIPLINE FREE"&&canProjEdit()&&!tmOpt.ro)head.insertBefore(h("button",{"class":"btn small quiet",type:"button",title:"Type the name of this section in this project",onclick:function(){
+    var v=prompt("Name of this section in "+p+" (leave empty to clear)",FREE[p]||"");if(v===null)return;v=v.trim().slice(0,60);
+    tmRun(v?sb.from("tt_proj_free").upsert({project:p,name:v},{onConflict:"project"}):sb.from("tt_proj_free").delete().eq("project",p),"Saved").then(function(){if(S.view==="proj")renderProj();});}},FREE[p]?"Rename":"Name it"),head.children[1]||null);
   if(sc==="optional")head.insertBefore(h("span",{"class":"tm-opt",title:"Not every project needs this section",text:"Optional"}),head.children[1]||null);
   if(sc==="none")head.insertBefore(h("span",{"class":"tm-opt none",text:"No scope"}),head.children[1]||null);
-  if(canProjEdit()&&!tmOpt.ro){var ss=h("select",{"class":"tm-scope","aria-label":"Scope of "+titleCase(d)+" in "+p,title:"Scope of this section in the project"});
+  if(canProjEdit()&&!tmOpt.ro){var ss=h("select",{"class":"tm-scope","aria-label":"Scope of "+discName(d,p)+" in "+p,title:"Scope of this section in the project"});
     [["required","In scope"],["optional","Optional"],["none","No scope"]].forEach(function(o){ss.append(h("option",{value:o[0],text:o[1]}));});ss.value=sc;
-    ss.addEventListener("change",function(){var v=ss.value;if(v==="none"&&(teamSenior(p,d)||teamJuniors(p,d).length)&&!confirm("Remove "+titleCase(d)+" from "+p+"? Its senior and team stay saved if you bring the section back."))
+    ss.addEventListener("change",function(){var v=ss.value;if(v==="none"&&(teamSenior(p,d)||teamJuniors(p,d).length)&&!confirm("Remove "+discName(d,p)+" from "+p+"? Its senior and team stay saved if you bring the section back."))
       {ss.value=sc;return;}
       tmRun(v==="required"?sb.from("tt_proj_scope").delete().eq("project",p).eq("discipline",d):sb.from("tt_proj_scope").upsert({project:p,discipline:d,scope:v,updated_by:me.email},{onConflict:"project,discipline"}),
-        v==="none"?titleCase(d)+" removed from "+p:v==="optional"?titleCase(d)+" is optional in "+p:titleCase(d)+" is in scope in "+p).then(function(){if(S.view==="proj")renderProj();});});
+        v==="none"?discName(d,p)+" removed from "+p:v==="optional"?discName(d,p)+" is optional in "+p:discName(d,p)+" is in scope in "+p).then(function(){if(S.view==="proj")renderProj();});});
     head.append(ss);}
   if(sc==="none"&&!rows.length){blk.append(head,h("p",{"class":"hint",text:"No scope in this project. Choose In scope or Optional to bring it back."}));tmOpt={};return blk;}
   blk.append(head,tmChips(m));
@@ -7457,7 +7465,7 @@ function tmBlock(p,d,rowsIn,opts){
     if(!en)srRow.lastChild.firstChild.title="This senior has no engineer name yet, so he has no tasks of his own";}
   else srRow.append(h("span",{"class":"rv-hint",text:sc==="optional"?"No senior set (optional section)":"No senior set yet"}));
   if(canProjEdit()&&!tmOpt.ro){var cand=directory.filter(function(u){return isLeadRole(u.role)&&(u.discipline===d||personDiscs(u.email).indexOf(d)>=0);});
-    var sel=h("select",{"aria-label":"Senior of "+titleCase(d)+" in "+p},h("option",{value:"",text:sr?"Change senior…":"Set senior…"}));
+    var sel=h("select",{"aria-label":"Senior of "+discName(d,p)+" in "+p},h("option",{value:"",text:sr?"Change senior…":"Set senior…"}));
     cand.forEach(function(u){sel.append(h("option",{value:u.email,text:(u.name||u.engineer||u.email)+" · "+roleName(u.role)}));});if(sr)sel.append(h("option",{value:"__none",text:"— no senior —"}));
     sel.addEventListener("change",function(){if(!sel.value)return;var v=sel.value;tmRun(sb.from("tt_team").delete().eq("project",p).eq("discipline",d).eq("kind","senior").then(function(r){if(r&&r.error)throw r.error;return v==="__none"?null:sb.from("tt_team").insert({project:p,discipline:d,kind:"senior",member:String(v).toLowerCase(),added_by:me.email});}).then(function(r){if(r&&r.error)throw r.error;}),"Senior saved");});
     srRow.append(sel);}
@@ -7486,7 +7494,7 @@ function renderTeamPanel(){
     projs.forEach(function(p){var rows=S.tasks.filter(function(t){return t.project===p;}),m=tmSum(rows),card=h("button",{"class":"tm-pcard",type:"button",onclick:function(){setFilter("project",p);}},h("b",{text:p}),
         h("small",null,h("strong",{text:m.n+" tasks"}),m.n?" · "+pctTxt(m.prog)+" · "+h1(Math.round(m.act*10)/10)+" / "+h1(Math.round(m.est*10)/10)+" h":""));
       DISC.forEach(function(dd){var sr=teamSenior(p,dd.k),n=teamJuniors(p,dd.k).length,tn=rows.filter(function(t){return t.discipline===dd.k;}).length;if(!sr&&!n&&!tn)return;if(scopeOf(p,dd.k)==="none"&&!tn)return;
-        card.append(h("small",null,h("strong",{text:titleCase(dd.k)}),sr?" · "+seniorName(sr):"",n?" · "+n+(n===1?" engineer":" engineers"):"",tn?" · "+tn+" tasks":""));});
+        card.append(h("small",null,h("strong",{text:discName(dd.k,p)}),sr?" · "+seniorName(sr):"",n?" · "+n+(n===1?" engineer":" engineers"):"",tn?" · "+tn+" tasks":""));});
       grid.append(card);});
     host.append(grid);return;}
   host.append(h("div",{"class":"tm-head"},h("h3",{text:proj}),h("button",{"class":"btn small",type:"button",onclick:function(){setFilter("project","");}},"‹ All projects")));
@@ -7497,13 +7505,13 @@ function renderTeamPanel(){
 /* the two old tabs are one: Tracker, with Tasks and Summary buttons */
 (function(){var sw=$("tkSwitch");if(!sw)return;Array.prototype.forEach.call(sw.querySelectorAll("button"),function(b){b.addEventListener("click",function(){setView(b.getAttribute("data-v"));});});})();
 /* ---------- Project Management tab (version 45) ---------- */
-var PJ={info:{},ms:[],team:[],loaded:false,sel:"",sec:"",busy:false};
+var PJ={info:{},ms:[],team:[],hours:{},loaded:false,sel:"",sec:"",busy:false};
 var PJ_STATUS=["Planning","Active","On hold","Completed"],PJ_MS_STATUS=["Planned","In progress","Done","Delayed"];
 function canProj(){return can("proj_view");}
 function canProjEdit(){return can("proj_manage");}
 function loadProj(){
   if(!sb||!me||!canProj())return Promise.resolve();
-  return Promise.all([run(sb.from("tt_proj_info").select("*")),run(sb.from("tt_proj_milestones").select("*").order("sort").order("due_date")),run(sb.from("tt_proj_team").select("*"))]).then(function(r){
+  return Promise.all([run(sb.from("tt_proj_info").select("*")),run(sb.from("tt_proj_milestones").select("*").order("sort").order("due_date")),run(sb.from("tt_proj_team").select("*")),run(sb.from("tt_proj_hours").select("*")).catch(function(){return [];})]).then(function(r){PJ.hours={};(r[3]||[]).forEach(function(o){PJ.hours[o.project+"|"+o.discipline]=o;});
     PJ.info={};(r[0]||[]).forEach(function(o){PJ.info[o.project]=o;});PJ.ms=r[1]||[];PJ.team=r[2]||[];PJ.loaded=true;
     if(S.view==="proj")renderProj();
   },function(e){PJ.loaded=true;if(S.view==="proj")toast(writeError(e),true);});
@@ -7512,6 +7520,59 @@ var pjSoon=null;function pjLater(){if(pjSoon)clearTimeout(pjSoon);pjSoon=setTime
 function pjSave(q,okMsg){PJ.busy=true;return run(q).then(function(){PJ.busy=false;if(okMsg)toast(okMsg);return loadProj();},function(e){PJ.busy=false;toast(writeError(e),true);});}
 function pjSel(name,opts,cur,dis){var s=h("select",{disabled:dis});opts.forEach(function(o){s.append(h("option",{value:o,text:o}));});s.value=cur;return s;}
 function pjField(label,el){return h("label",{"class":"field"},h("span",{text:label}),el);}
+
+/* ---------- planned and actual hours per project and department, with the progress entered by hand ---------- */
+function hrsRow(p,d){return PJ.hours[p+"|"+d]||null;}
+function hrsFmt(x){return h1(Math.round(x*10)/10);}
+function hrsDepts(p,ed){return DISC.map(function(x){return x.k;}).filter(function(d){var r=hrsRow(p,d),tk=S.tasks.some(function(t){return t.project===p&&t.discipline===d;});
+  if(scopeOf(p,d)==="none"&&!r)return false;return ed||!!r||tk;});}
+function hrsCalc(p,ed){
+  var out={rows:[],tot:null},sumP=0,anyP=false,sumA=0,wp=0,wg=0,tr=hrsRow(p,"*");
+  hrsDepts(p,ed).forEach(function(d){var r=hrsRow(p,d),base=r?+r.actual_base||0:0,since=r&&r.base_date?r.base_date:"",
+      added=0;S.tasks.forEach(function(t){if(t.project===p&&t.discipline===d&&(!since||String(t.date)>since))added+=liveAct(t);});
+    var pl=r&&r.planned!==null&&r.planned!==undefined?+r.planned:null,act=base+added,pg=r&&r.progress!==null&&r.progress!==undefined?+r.progress:null;
+    if(pl!==null){sumP+=pl;anyP=true;}sumA+=act;if(pg!==null&&pl){wp+=pl;wg+=pl*pg;}
+    out.rows.push({d:d,planned:pl,base:base,since:since,added:added,actual:act,progress:pg,row:r});});
+  var tp=tr&&tr.planned!==null&&tr.planned!==undefined?+tr.planned:(anyP?sumP:null),tg=tr&&tr.progress!==null&&tr.progress!==undefined?+tr.progress:(wp>0?wg/wp:null);
+  out.tot={d:"*",planned:tp,actual:sumA,progress:tg,row:tr,auto:{planned:anyP?sumP:null,progress:wp>0?wg/wp:null}};
+  out.rows.concat([out.tot]).forEach(function(x){x.remain=x.planned!==null?x.planned-x.actual:null;x.used=x.planned?x.actual/x.planned*100:null;
+    x.gap=(x.used!==null&&x.progress!==null)?x.progress-x.used:null;x.fc=(x.progress&&x.progress>0)?x.actual/(x.progress/100):null;});
+  return out;}
+function hrsStatus(x){if(x.planned===null)return ["No plan","idle"];if(x.remain<0)return ["Over the plan","bad"];if(x.progress===null)return ["Enter progress","idle"];
+  if(x.gap<-10)return ["Hours ahead of progress","bad"];if(x.gap<-3)return ["Slightly behind","warn"];if(x.gap>10)return ["Progress ahead of hours","ok"];return ["On track","ok"];}
+function hrsPanel(p,ed){
+  var C=hrsCalc(p,ed),panel=h("section",{"class":"panel"}),tr=C.tot,asOf=h("input",{type:"date",value:(C.rows.filter(function(x){return x.since;})[0]||{}).since||(tr.row&&tr.row.base_date)||today(),disabled:!ed,"aria-label":"Actual hours counted up to"});
+  panel.append(h("h3",{text:"Hours & progress"}),h("p",{"class":"hint",text:"Enter the planned hours and the actual hours of each department from the start of the project until the date below. After that date the tracker adds the hours engineers log on tasks of this project and department (tasks dated after it). Progress is typed by you."}),
+    h("div",{"class":"pj-grid"},pjField("Actual hours counted up to (last day included)",asOf)));
+  var inp=function(v,ph,dis){return h("input",{type:"number",min:"0",step:"0.5",value:v===null||v===undefined?"":String(v),placeholder:ph||"",disabled:dis,style:"width:92px"});},
+    pctInp=function(v,ph,dis){return h("input",{type:"number",min:"0",max:"100",step:"0.5",value:v===null||v===undefined?"":String(Math.round(v*10)/10),placeholder:ph||"",disabled:dis,style:"width:78px"});};
+  var tb=h("tbody"),ctl=[];
+  C.rows.forEach(function(x){var r=x.row,pI=inp(r&&r.planned!==null?r.planned:null,"",!ed),aI=inp(r?r.actual_base:null,"0",!ed),gI=pctInp(r&&r.progress!==null?r.progress:null,"",!ed);ctl.push({d:x.d,p:pI,a:aI,g:gI,row:r});
+    tb.append(h("tr",null,h("td",{text:discName(x.d,p)}),h("td",null,pI),h("td",null,aI),h("td",{"class":"num",text:hrsFmt(x.added)}),h("td",{"class":"num"},h("b",{text:hrsFmt(x.actual)})),h("td",null,gI)));});
+  var tp=inp(tr.row&&tr.row.planned!==null?tr.row.planned:null,tr.auto.planned!==null?"sum "+hrsFmt(tr.auto.planned):"",!ed),tg=pctInp(tr.row&&tr.row.progress!==null?tr.row.progress:null,tr.auto.progress!==null?"auto "+hrsFmt(tr.auto.progress):"",!ed);
+  tb.append(h("tr",{"class":"tot"},h("td",null,h("b",{text:"Whole project"})),h("td",null,tp),h("td",{text:"sum of the departments"}),h("td"),h("td",{"class":"num"},h("b",{text:hrsFmt(tr.actual)})),h("td",null,tg)));
+  panel.append(h("div",{"class":"tablewrap"},h("table",{"class":"plain"},h("thead",null,h("tr",null,["Department","Planned hours","Actual up to the date","Added since (tracker)","Actual now","Progress %"].map(function(c){return h("th",{text:c});}))),tb)));
+  if(ed)panel.append(h("div",null,h("button",{"class":"btn primary",type:"button",onclick:function(){
+    var nv=function(el){return el.value===""?null:Math.max(0,parseFloat(el.value)||0);},pg=function(el){return el.value===""?null:Math.min(100,Math.max(0,parseFloat(el.value)||0));},bd=asOf.value||null,up=[],del=[];
+    ctl.forEach(function(c){var pl=nv(c.p),ac=nv(c.a)||0,g=pg(c.g);if(pl===null&&!ac&&g===null){if(c.row)del.push(c.d);return;}
+      up.push({project:p,discipline:c.d,planned:pl,actual_base:ac,base_date:bd,progress:g,updated_by:me.email,updated_at:new Date().toISOString()});});
+    var tpv=nv(tp),tgv=pg(tg);if(tpv!==null||tgv!==null)up.push({project:p,discipline:"*",planned:tpv,actual_base:0,base_date:bd,progress:tgv,updated_by:me.email,updated_at:new Date().toISOString()});else if(tr.row)del.push("*");
+    var q=Promise.resolve();if(del.length)q=q.then(function(){return run(sb.from("tt_proj_hours").delete().eq("project",p).in("discipline",del));});
+    if(up.length)q=q.then(function(){return run(sb.from("tt_proj_hours").upsert(up,{onConflict:"project,discipline"}));});
+    PJ.busy=true;q.then(function(){PJ.busy=false;toast("Saved");return loadProj();},function(e){PJ.busy=false;toast(writeError(e),true);});}},"Save hours")));
+  return panel;}
+function hrsSummary(p,ed){
+  var C=hrsCalc(p,ed),panel=h("section",{"class":"panel"}),pc=function(v){return v===null||v===undefined?"—":(Math.round(v*10)/10)+"%";};
+  panel.append(h("h3",{text:"Planned vs actual hours · progress"}),h("p",{"class":"hint",text:"Hours used = actual ÷ planned. Gap = progress − hours used: a negative gap means the hours are being used faster than the work advances. Forecast = actual hours ÷ progress."}));
+  var tb=h("tbody"),line=function(x,label,cls){var st=hrsStatus(x);
+    tb.append(h("tr",{"class":cls||""},h("td",null,cls?h("b",{text:label}):h("span",{text:label})),h("td",{"class":"num",text:x.planned===null?"—":hrsFmt(x.planned)}),h("td",{"class":"num",text:hrsFmt(x.actual)}),
+      h("td",{"class":"num"+(x.remain!==null&&x.remain<0?" pj-late":""),text:x.remain===null?"—":hrsFmt(x.remain)}),h("td",{"class":"num",text:pc(x.used)}),h("td",{"class":"num",text:pc(x.progress)}),
+      h("td",{"class":"num"+(x.gap!==null&&x.gap<-10?" pj-late":""),text:x.gap===null?"—":(x.gap>0?"+":"")+(Math.round(x.gap*10)/10)+" pts"}),
+      h("td",{"class":"num",text:x.fc===null?"—":hrsFmt(x.fc)}),h("td",null,h("span",{"class":"tm-opt"+(st[1]==="bad"?" none":""),text:st[0]}))));};
+  C.rows.forEach(function(x){line(x,discName(x.d,p));});line(C.tot,"Whole project","tot");
+  panel.append(h("div",{"class":"tablewrap"},h("table",{"class":"plain"},h("thead",null,h("tr",null,["Department","Planned h","Actual h","Remaining h","Hours used","Progress","Gap","Forecast h","Status"].map(function(c,i){return h("th",{text:c,"class":i&&i<8?"r":""});}))),tb)));
+  if(!C.rows.length)panel.append(h("p",{"class":"hint",text:"No departments in scope yet."}));
+  return panel;}
 function renderProj(){
   var host=clear($("pjBody")),projs=allProjects(),ed=canProjEdit();
   if(!projs.length){host.append(h("p",{"class":"hint",text:"No projects yet. The admin adds projects from Team & projects."}));return;}
@@ -7548,6 +7609,7 @@ function renderProj(){
     h("div",{"class":"pj-grid"},pjField("Client",fC),pjField("Project manager",fP),pjField("Start date",fS),pjField("End date",fE),pjField("Status",fSt)),
     pjField("Notes",fN),ed?h("div",null,save):null,
     info.updated_by?h("small",{"class":"hint",text:"Last saved by "+info.updated_by+" · "+niceDate(String(info.updated_at||"").slice(0,10))}):null));
+  host.append(hrsPanel(p,ed),hrsSummary(p,ed));
   /* milestones */
   var tb=h("tbody");
   ms.forEach(function(m){
@@ -7567,7 +7629,7 @@ function renderProj(){
   var secs=DISC.map(function(x){return x.k;}).filter(function(d){var tk=S.tasks.some(function(t){return t.project===p&&t.discipline===d;});if(!ed&&scopeOf(p,d)==="none"&&!tk)return false;return ed||teamSenior(p,d)||teamJuniors(p,d).length||tk;});
   if(PJ.sec&&secs.indexOf(PJ.sec)<0)PJ.sec="";
   var tsec=h("section",{"class":"panel"},h("h3",{text:"Sections & teams"}),
-    mgPick([["","All sections"]].concat(secs.map(function(d){return [d,titleCase(d)];})),PJ.sec,function(v){PJ.sec=v;renderProj();}));
+    mgPick([["","All sections"]].concat(secs.map(function(d){return [d,discName(d,p)];})),PJ.sec,function(v){PJ.sec=v;renderProj();}));
   if(!secs.length)tsec.append(h("p",{"class":"hint",text:"No sections yet."}));
   (PJ.sec?[PJ.sec]:secs).forEach(function(d){tsec.append(tmBlock(p,d,null,{plain:true}));});
   host.append(tsec);
