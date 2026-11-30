@@ -5470,7 +5470,7 @@ var kpiF=(function(){var d={q:"",disc:"",st:"",view:"cards",sort:"disc",mode:"mo
 function saveKpiF(){try{localStorage.setItem("tt-kpi-f",JSON.stringify(kpiF));}catch(e){}}
 function kpiStatus(r,f){return r&&r.released_at?"sent":f.complete?"complete":r?"progress":"none";}
 var KPI_ST={none:["Not started","cancelled"],progress:["In progress","pending"],complete:["Complete","done"],sent:["Sent","approved"]};
-function kpiTodo(u,r){return kpiPartsFor(u.email).filter(function(p){if(p[0]==="top")return kpiTopCan(u.email)&&!peerList(u.email,me.email,"top").some(function(x){return x.done;});return kpiCan(p[0],u.email)&&!(r&&r[p[0]]&&r[p[0]].done);}).length;}
+function kpiTodo(u,r){return kpiPartsFor(u.email).filter(function(p){if(p[0]==="top")return kpiTopCan(u.email)&&!peerList(u.email,me.email,"top").some(function(x){return x.done;});if(p[0]==="mgr"&&kpiMgrTopCan(u.email))return !peerList(u.email,me.email,"mgr").some(function(x){return x.done;});return kpiCan(p[0],u.email)&&!(r&&r[p[0]]&&r[p[0]].done);}).length;}
 function kpiSeg(key,opts){var g=h("div",{"class":"seg kpi-seg",role:"group","aria-label":key});
   opts.forEach(function(o){g.append(h("button",{type:"button","aria-pressed":String(kpiF[key]===o[0]),onclick:function(){kpiF[key]=o[0];saveKpiF();if(key==="mode"||key==="range")loadKpi();else renderKpi();}},o[1]));});return g;}
 function renderKpiTeam(host,st){
@@ -5596,7 +5596,7 @@ function peerEditor(u,email,month,part){
   var card=h("section",{"class":"kpi-part mine"+(cur&&cur.done?" done":"")},
     h("div",{"class":"kpi-ph"},h("h5",{text:top?"Top management / PM · your evaluation":(cur?"Your evaluation":"New evaluation")}),h("span",{"class":"kpi-who",text:cur?(cur.done?"Submitted · ":"Draft · ")+niceStamp(cur.at):"Not saved yet"}),
       h("b",{"class":"kpi-ps",text:av===null?"":"my avg "+Math.round(av)+"%"})),
-    h("p",{"class":"hint",text:top?"Top management and project managers can each evaluate, more than once. The part is the average of all submitted evaluations. Only top management, PMs, HR and the admin see these.":"Private: other leads and the engineer never see it. You can evaluate the same engineer more than once; management sees every evaluation and their average."}));
+    h("p",{"class":"hint",text:top?"Top management and project managers can each evaluate, more than once. The part is the average of all submitted evaluations. Only top management, PMs, HR and the admin see these.":(kpiMgrTopCan(email)?"Direct manager part. Top management and project managers can each evaluate any position, more than once. The part is the average of all submitted evaluations, the leads' included. Only top management, PMs, HR and the admin see these.":"Private: other leads and the engineer never see it. You can evaluate the same engineer more than once; management sees every evaluation and their average.")}));
   if(top){var a=kpiAuto[email+"|"+month];card.append(kpiAutoBox("top",a));}
   var list=h("div",{"class":"kpi-items"});
   labels.forEach(function(l){var c=d.scores[l]||0,row=h("div",{"class":"kpi-item"},h("span",{"class":"kpi-l",text:l}));
@@ -5640,9 +5640,9 @@ function clearKpiPeer(id,btn,part){
 function peerBox(email,month,part){
   part=part||"mgr";var top=part==="top";
   var rows=kpiPeer.filter(function(x){return x.email===email&&x.month===month&&x.part===part;}).sort(function(a,b){return a.name.localeCompare(b.name)||(a.at<b.at?-1:1);}),av=peerAvg(rows),nd=rows.filter(function(x){return x.done;}).length;
-  var box=h("section",{"class":"kpi-part"},h("div",{"class":"kpi-ph"},h("h5",{text:top?"Evaluations by top management / PM":"Evaluations by the leads"}),h("span",{"class":"kpi-who",text:nd+" submitted"}),h("b",{"class":"kpi-ps",text:av===null?"":"avg "+Math.round(av)+"%"})),
-    h("p",{"class":"hint",text:top?"Each top management member or project manager can evaluate, more than once. The average of all submitted evaluations is the Top management / PM part. Only top management, PMs, HR and the admin see this list.":"Each lead of the discipline evaluates privately, and can evaluate more than once. The average of all submitted evaluations is the Direct manager part."}));
-  if(!rows.length){box.append(h("p",{"class":"hint",text:top?"Nobody has evaluated yet.":"No lead has evaluated this person yet."}));return box;}
+  var box=h("section",{"class":"kpi-part"},h("div",{"class":"kpi-ph"},h("h5",{text:top?"Evaluations by top management / PM":"Evaluations of the Direct manager part"}),h("span",{"class":"kpi-who",text:nd+" submitted"}),h("b",{"class":"kpi-ps",text:av===null?"":"avg "+Math.round(av)+"%"})),
+    h("p",{"class":"hint",text:top?"Each top management member or project manager can evaluate, more than once. The average of all submitted evaluations is the Top management / PM part. Only top management, PMs, HR and the admin see this list.":"Leads of the discipline, top management and project managers can each evaluate, more than once. The average of all submitted evaluations is the Direct manager part."}));
+  if(!rows.length){box.append(h("p",{"class":"hint",text:top?"Nobody has evaluated yet.":"Nobody has evaluated this person yet."}));return box;}
   var dn=rows.filter(function(x){return x.done;}),labs=[];
   dn.forEach(function(x){x.scores.forEach(function(q){if(q&&q.score&&labs.indexOf(q.label)<0)labs.push(q.label);});});
   if(dn.length&&labs.length){var th=h("tr",null,h("th",{text:"Item"}));dn.forEach(function(x){th.append(h("th",{text:x.name.split(" ")[0]+" "+shortDate(x.at.slice(0,10)),title:x.name+" · "+niceStamp(x.at)}));});th.append(h("th",{text:"Avg"}));
@@ -5669,10 +5669,11 @@ function renderKpiForm0(){
     h("div",{"class":"kpi-big"},h("b",{text:f.score===null?"—":Math.round(f.score)+"%"}),h("span",{text:f.score===null?"no part submitted yet":(f.complete?kpiRating(f.score):"so far · "+kpiRating(f.score))}))));
   kpiPartsFor(email).forEach(function(P){
     if(P[0]==="top"&&kpiTopCan(email)){host.append(peerEditor(u,email,month,"top"));return;}
+    if(P[0]==="mgr"&&kpiMgrTopCan(email)){host.append(peerEditor(u,email,month,"mgr"));return;}
     var key=P[0],saved=r&&r[key],can=kpiCan(key,email)&&(!released||isAdmin());
     var d=kpiDraft[key]||(kpiDraft[key]={scores:{},note:saved?String(saved.note||""):""});
     if(saved&&Array.isArray(saved.scores)&&!d.init){saved.scores.forEach(function(x){if(x&&x.score)d.scores[x.label]=+x.score;});d.init=true;}
-    var labels=can?crit[key]:(saved&&Array.isArray(saved.scores)&&saved.scores.length?saved.scores.map(function(x){return x.label;}):crit[key]);
+    var labels=can||(saved&&saved.raters)?crit[key]:(saved&&Array.isArray(saved.scores)&&saved.scores.length?saved.scores.map(function(x){return x.label;}):crit[key]);
     var sc=kpiPartScore(saved),who=saved&&saved.by_name?(saved.raters?"":(saved.done?"Submitted by ":"Draft by "))+saved.by_name+(saved.at?" · "+niceStamp(saved.at):""):"Not filled yet";
     var card=h("section",{"class":"kpi-part"+(saved&&saved.done?" done":"")+(can?" mine":"")},
       h("div",{"class":"kpi-ph"},h("h5",{text:P[1]}),h("span",{"class":"kpi-w",text:w[key]+"%"}),h("span",{"class":"kpi-who",text:who}),
@@ -5688,6 +5689,7 @@ function renderKpiForm0(){
         onclick:function(){d.scores[l]=i;renderKpiForm();}},String(i)));})(i);
       row.append(g,h("small",{"class":"kpi-sl",text:cur?KPI_SCALE[cur]:""}));list.append(row);});
     card.append(list);
+    if(saved&&saved.raters&&!can&&Array.isArray(saved.scores)&&!saved.scores.some(function(x){return x.score&&crit[key].indexOf(x.label)>=0;}))card.append(h("p",{"class":"hint",text:"The evaluations of this month were made with the earlier items. They count in the percentage and are listed below, item by item."}));
     if(can){var ta=h("textarea",{"class":"kpi-note",maxlength:"1500",placeholder:"Notes for this part (optional)"});ta.value=d.note;ta.addEventListener("input",function(){d.note=ta.value;});
       card.append(ta,h("div",{"class":"kpi-acts"},saved?h("button",{type:"button","class":"btn small danger left",title:"Remove the scores of this part",onclick:function(ev){clearKpi(r,key,P[1],ev.currentTarget);}},"Delete this part"):null,
         h("button",{type:"button","class":"btn small",onclick:function(ev){saveKpi(key,labels,false,ev.currentTarget);}},"Save draft"),
@@ -5697,7 +5699,7 @@ function renderKpiForm0(){
     else if(saved&&saved.note)card.append(h("p",{"class":"kpi-noteview",text:saved.note}));
     host.append(card);
   });
-  if(u&&(u.role==="engineer"||u.role==="engineera")&&kpiEvaluator()&&!peerRater())host.append(peerBox(email,month,"mgr"));
+  if(u&&kpiEvaluator()&&!peerRater())host.append(peerBox(email,month,"mgr"));
   if(u&&u.role!=="engineer"&&kpiEvaluator()&&!peerRater())host.append(peerBox(email,month,"top"));
   var kdb=$("kpiDelForm");kdb.hidden=!r||!(isAdmin()||kpiCanRelease());kdb.onclick=function(){clearKpi(r,"all","",kdb);};
   var rb=$("kpiRelease");rb.hidden=!kpiCanRelease()||!r||(u&&u.role==="engineer");
@@ -6011,14 +6013,14 @@ function canDecide(q){if(!me||q.email===me.email)return false;if(isAdmin())retur
   return personDiscs(q.email).some(function(d){return myDiscs().indexOf(d)>=0;})&&rankOf(me.role)>rankOf(personRole(q.email));}
 /* Each lead of a discipline evaluates its engineers privately; the engineer's "direct manager" part is the average, so nobody types it */
 function peerRater(){return !!me&&isLeadRole(me.role)&&can("kpi_mgr")&&!editAll();}
+function kpiMgrTopCan(email){if(!me||email===me.email||!can("kpi_top")||peerRater())return false;var u=null;directory.forEach(function(x){if(x.email===email)u=x;});return kpiTarget(u);}
 function kpiTopCan(email){if(!me||email===me.email||!can("kpi_top"))return false;var u=null;directory.forEach(function(x){if(x.email===email)u=x;});return kpiTarget(u)&&u.role!=="engineer";}
 function kpiPeerCan(email){if(!peerRater()||email===me.email)return false;var u=null;directory.forEach(function(x){if(x.email===email)u=x;});
   return !!u&&(u.role==="engineer"||(u.role==="engineera"&&rankOf(me.role)>rankOf("engineera")))&&personDiscs(email).some(function(d){return myDiscs().indexOf(d)>=0;});}
 function peerList(email,rater,part){return kpiPeer.filter(function(x){return x.email===email&&x.month===kpiMonth()&&x.part===(part||"mgr")&&(!rater||x.rater===rater);}).sort(function(a,b){return a.at<b.at?-1:1;});}
 function peerAvg(rows){var s=0,n=0;rows.forEach(function(x){if(!x.done)return;var v=kpiPartScore(x);if(v!==null){s+=v;n++;}});return n?s/n:null;}
 function kpiCan(part,email){if(!me||email===me.email)return false;var u=null;directory.forEach(function(x){if(x.email===email)u=x;});if(!kpiTarget(u))return false;
-  if(part==="mgr"&&(u.role==="engineer"||u.role==="engineera"))return false;
-  if(part==="top")return false;
+  if(part==="mgr"||part==="top")return false;
   if(isAdmin())return true;if(part==="hr")return can("kpi_hr");if(part==="top")return can("kpi_top");
   if(!can("kpi_mgr"))return false;if(can("view_all"))return true;return personDiscs(email).some(function(d){return myDiscs().indexOf(d)>=0;})&&rankOf(me.role)>rankOf(u.role);}
 function kpiCanRelease(){return can("kpi_send");}
