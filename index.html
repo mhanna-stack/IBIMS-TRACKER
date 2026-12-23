@@ -1311,6 +1311,7 @@ dialog.bc-imgdlg{width:min(1100px,calc(100vw - 24px))}#bcImgBox{padding:12px;tex
 .tm-line{font-size:12.5px;color:var(--muted);padding:2px 14px 6px}.tm-line strong{color:var(--ink)}
 .tm-panel{display:flex;flex-direction:column;gap:12px;margin:0 0 14px}.tm-panel[hidden]{display:none}
 dialog.pause-ask{border:1px solid var(--line);border-radius:12px;padding:0;max-width:440px;width:92vw;background:var(--surface);color:var(--ink)}dialog.pause-ask::backdrop{background:rgba(8,20,32,.55)}.pause-ask .dlg-h,.pause-ask .kpi-body,.pause-ask .dlg-f{padding:14px 18px}.pause-ask-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.pause-ask-row small{display:block;color:var(--muted)}
+.cm-bulk{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin:10px 0}.cm-row{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface-2)}.cm-row small{margin-left:auto;color:var(--muted)}
 .u-cm{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted)}.u-cm select{flex:1;min-width:0}
 .tm-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.tm-head h3{margin:0}
 .tm-pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
@@ -7654,8 +7655,26 @@ function ctrlSeniors(p){
   if(!any){panel.append(h("p",{"class":"hint",text:"No section has a senior or tasks yet."}));return panel;}
   panel.append(h("div",{"class":"tablewrap"},h("table",{"class":"plain"},h("thead",null,h("tr",null,["Section","Senior","Engineers","Done / tasks","Delay rate","Estimated h","Actual h","Efficiency","Progress (tracker)","Last 14 days h"].map(function(c,i){return h("th",{text:c,"class":i>1?"r":""});}))),tb)));
   return panel;}
+
+/* the project manager gives several projects to one control manager at once */
+function cmBulkPanel(projs){
+  var panel=h("section",{"class":"panel"}),sel=h("select",{"aria-label":"Control manager"},h("option",{value:"",text:"Pick a control manager…"})),box=h("div",{"class":"cm-bulk"});
+  panel.append(h("h3",{text:"Give projects to a control manager"}),h("p",{"class":"hint",text:"Pick the person, tick the projects he controls, and save. A project has one control manager; ticking it here replaces the previous one."}));
+  var cands=directory.filter(function(u){return allUserPerms.some(function(x){return x.perm==="ctrl_mgr"&&x.allow&&x.email.toLowerCase()===String(u.email).toLowerCase();});}).sort(function(a,b){return String(a.name||a.email).localeCompare(String(b.name||b.email));});
+  cands.forEach(function(u){sel.append(h("option",{value:String(u.email).toLowerCase(),text:(u.name||u.email)+" · "+roleName(u.role)}));});
+  if(!cands.length){panel.append(h("p",{"class":"hint",text:"No one has the Control manager position yet. The admin sets it in Users (Position or Also)."}));return panel;}
+  var cur=function(p){return String((PJ.info[p]||{}).control_manager||"").toLowerCase();},nameOf=function(em){var n="";directory.forEach(function(u){if(String(u.email).toLowerCase()===em)n=u.name||u.email;});return n||em;},boxes={};
+  function draw(){clear(box);boxes={};projs.forEach(function(p){var c=cur(p),cb=h("input",{type:"checkbox"});cb.checked=!!sel.value&&c===sel.value;boxes[p]=cb;
+    box.append(h("label",{"class":"cm-row"},cb,h("b",{text:p}),h("small",{text:c?(c===sel.value?"his now":"now: "+nameOf(c)):"no control manager"})));});}
+  sel.addEventListener("change",draw);draw();
+  panel.append(h("div",{"class":"pj-grid"},pjField("Control manager",sel)),box,h("div",null,h("button",{"class":"btn primary",type:"button",onclick:function(){
+    if(!sel.value){toast("Pick the control manager first",true);return;}var up=[],now=new Date().toISOString();
+    projs.forEach(function(p){var on=boxes[p].checked,c=cur(p);if(on&&c!==sel.value)up.push({project:p,control_manager:sel.value,updated_at:now,updated_by:me.email});else if(!on&&c===sel.value)up.push({project:p,control_manager:"",updated_at:now,updated_by:me.email});});
+    if(!up.length){toast("Nothing changed");return;}
+    pjSave(sb.from("tt_proj_info").upsert(up,{onConflict:"project"}),"Saved").then(function(){return loadCtrlMine();});}},"Save")));
+  return panel;}
 function renderProj(){
-  var ctrl=PJ.mode==="ctrl",host=clear($("pjBody")),projs=ctrl?ctrlList():allProjects(),ed=!ctrl&&canProjEdit();
+  var ctrl=PJ.mode==="ctrl",host=clear($("pjBody")),projs=ctrl?(canProj()?allProjects():ctrlList()):allProjects(),ed=!ctrl&&canProjEdit();
   $("pjTitle").textContent=ctrl?"Control Manager":"Projects Manager";$("pjSub").textContent=ctrl?"Only the projects assigned to you as control manager: your own plan, progress and the seniors' productivity":"Project data, milestones, team and an automatic summary; the project manager assigns the control manager of each project";
   if(ctrl&&!projs.length){host.append(h("p",{"class":"hint",text:"No project is assigned to you as control manager yet. Assign it from Projects Manager (the person needs the Control Manager position from Permissions first)."}));return;}
   if(!projs.length){host.append(h("p",{"class":"hint",text:"No projects yet. The admin adds projects from Team & projects."}));return;}
@@ -7663,6 +7682,7 @@ function renderProj(){
   var p=PJ.sel,seg=h("div",{"class":"seg"});
   projs.forEach(function(n){seg.append(h("button",{type:"button","aria-pressed":String(n===p),text:n,onclick:function(){PJ.sel=n;renderProj();}}));});
   host.append(seg);
+  if(!ctrl&&ed&&PJ.loaded)host.append(cmBulkPanel(projs));
   if(!PJ.loaded){host.append(h("p",{"class":"hint",text:"Loading…"}));return;}
   var info=PJ.info[p]||{project:p,client:"",pm_name:"",start_date:null,end_date:null,status:"Active",notes:""};
   var ms=PJ.ms.filter(function(m){return m.project===p;}),team=PJ.team.filter(function(m){return m.project===p;});
@@ -7694,7 +7714,8 @@ function renderProj(){
     ed&&fCm.options.length<2?h("p",{"class":"hint",text:"No one has the Control Manager position yet. The admin gives it from Permissions, per person."}):null,
     pjField("Notes",fN),ed?h("div",null,save):null,
     info.updated_by?h("small",{"class":"hint",text:"Last saved by "+info.updated_by+" · "+niceDate(String(info.updated_at||"").slice(0,10))}):null));
-  if(ctrl)host.append(ctrlPanel(p,PJ.mine.indexOf(p)>=0),ctrlSummary(p),ctrlSeniors(p));else host.append(hrsPanel(p,ed),hrsSummary(p,ed));
+  if(ctrl){var mineP=PJ.mine.indexOf(p)>=0,cmu=null;directory.forEach(function(u){if(String(u.email).toLowerCase()===String(info.control_manager||"").toLowerCase())cmu=u;});
+    host.append(h("p",{"class":"hint",text:mineP?"Assigned to you as control manager.":"Preview, read-only: control manager of this project is "+(cmu?(cmu.name||cmu.email):"not set yet")+". Only the control manager edits this plan."}),ctrlPanel(p,mineP),ctrlSummary(p),ctrlSeniors(p));}else host.append(hrsPanel(p,ed),hrsSummary(p,ed));
   /* milestones */
   var tb=h("tbody");
   ms.forEach(function(m){
