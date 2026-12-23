@@ -1311,6 +1311,7 @@ dialog.bc-imgdlg{width:min(1100px,calc(100vw - 24px))}#bcImgBox{padding:12px;tex
 .tm-line{font-size:12.5px;color:var(--muted);padding:2px 14px 6px}.tm-line strong{color:var(--ink)}
 .tm-panel{display:flex;flex-direction:column;gap:12px;margin:0 0 14px}.tm-panel[hidden]{display:none}
 dialog.pause-ask{border:1px solid var(--line);border-radius:12px;padding:0;max-width:440px;width:92vw;background:var(--surface);color:var(--ink)}dialog.pause-ask::backdrop{background:rgba(8,20,32,.55)}.pause-ask .dlg-h,.pause-ask .kpi-body,.pause-ask .dlg-f{padding:14px 18px}.pause-ask-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.pause-ask-row small{display:block;color:var(--muted)}
+.u-cm{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted);cursor:pointer}
 .tm-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.tm-head h3{margin:0}
 .tm-pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .tm-pcard{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;color:var(--ink)}
@@ -3672,11 +3673,18 @@ function renderUsers(){
     pwBtn.addEventListener("click",function(){
       if(pw.hidden){pw.hidden=false;pwBtn.textContent="Save password";pw.focus();return;}
       setPassword(u,pw.value,function(){pw.value="";pw.hidden=true;pwBtn.textContent="Set password";});});
+    var cm=h("input",{type:"checkbox","aria-label":"Control Manager position for "+u.email,disabled:!isAdmin()});
+    cm.checked=allUserPerms.some(function(x){return x.perm==="ctrl_mgr"&&x.allow&&x.email.toLowerCase()===u.email.toLowerCase();});
+    cm.addEventListener("change",function(){var on=cm.checked;cm.disabled=true;
+      run(on?sb.from("tt_user_perms").upsert([{email:u.email,perm:"ctrl_mgr",allow:true}]):sb.from("tt_user_perms").delete().eq("email",u.email).eq("perm","ctrl_mgr")).then(function(){
+        allUserPerms=allUserPerms.filter(function(x){return !(x.perm==="ctrl_mgr"&&x.email.toLowerCase()===u.email.toLowerCase());});if(on)allUserPerms.push({email:u.email,perm:"ctrl_mgr",allow:true});
+        cm.disabled=false;toast(on?"Control Manager position added":"Control Manager position removed");},function(e){cm.checked=!on;cm.disabled=false;toast(writeError(e),true);});});
+    var cmLab=h("label",{"class":"u-cm",title:"An extra position next to the main one: can be assigned as control manager of a project"},cm," Control manager");
     var del=h("button",{class:"btn small danger",type:"button"},"Delete"),armed=false;
     del.addEventListener("click",function(){if(!armed){armed=true;del.textContent="Click again to delete";return;}userDelete(u);});
     tb.append(h("tr",null,
       h("td",null,h("strong",{text:u.email}),nameIn,self?h("span",{class:"sub",text:"you"}):null),
-      h("td",null,role),h("td",null,eng),h("td",null,act),
+      h("td",null,role,cmLab),h("td",null,eng),h("td",null,act),
       h("td",null,h("div",{class:"uact"},pw,pwBtn,self?null:del))));
   });
   });
