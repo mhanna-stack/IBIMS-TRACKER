@@ -2465,7 +2465,7 @@ function render(){
   if(S.view==="management"&&!canMgmt())S.view="tracker";
   if(S.view==="dashboard"&&me&&!can("tab_dash"))S.view="tracker";
   if(S.view==="deliv"&&me&&!can("deliv_view"))S.view="tracker";
-  if(S.view==="proj"&&me&&!canCtrl())S.view="tracker";if(S.view==="proj"&&me&&PJ.mode!=="ctrl"&&!canProj())PJ.mode="ctrl";
+  if(S.view==="proj"&&me&&!canCtrl()&&!canProj())S.view="tracker";if(S.view==="proj"&&me&&PJ.mode!=="ctrl"&&!canProj())PJ.mode="ctrl";
   if(S.view==="review"&&me&&!canReview())S.view="tracker";
   if(S.view==="kpi"&&me&&me.role==="engineer")S.view="tracker";
   if(S.view==="attendance"&&me&&!canAttend())S.view="tracker";
@@ -5982,7 +5982,8 @@ var PERMS=[
   ["TIDP",[["deliv_view","TIDP","See the TIDP tab with drawing target dates and get the due-soon alerts"],
     ["deliv_manage","Manage TIDP","Upload or remove a TIDP list, set a drawing's status and give drawings to engineers"]]],
   ["Projects",[["proj_view","Projects Manager tab","See project data, milestones, team and the summary"],
-    ["proj_manage","Manage projects","Edit project data, milestones and the project team"]]],
+    ["proj_manage","Manage projects","Edit project data, milestones and the project team"],
+    ["ctrl_mgr","Control Manager position","An extra position next to the main one: can be assigned as control manager of a project and sees only those projects"]]],
   ["KPI",[["kpi_hr","KPI · HR part","Fill the HR part of the monthly KPI"],
     ["kpi_mgr","KPI · Direct manager part","For people below them in their discipline"],
     ["kpi_top","KPI · Top / PM part","Fill the top management part"],
@@ -5999,7 +6000,7 @@ var PERM_DEF={tab_dash:ALLROLES,see_free:["manager","projectmanager","topmanagem
   att_view_team:["manager","projectmanager","topmanagement"].concat(LEADS4),att_correct:LEADS4,approve_requests:LEADS4,clock_in:LEADS4.concat(["coordinator","engineer"]),
   deliv_view:["manager","projectmanager","topmanagement"].concat(LEADS4),deliv_manage:LEADS4,
   kpi_hr:["manager"],kpi_mgr:LEADS4,kpi_top:["projectmanager","topmanagement"],kpi_send:["projectmanager","topmanagement"],
-  proj_view:["manager","projectmanager","topmanagement"],proj_manage:["manager","projectmanager"]};
+  proj_view:["manager","projectmanager","topmanagement"],proj_manage:["manager","projectmanager"],ctrl_mgr:[]};
 var myPerms={},allUserPerms=[];
 function permCfg(){try{var j=JSON.parse((S.cfg||{}).perms||"null");return j&&typeof j==="object"?j:{};}catch(e){return {};}}
 function roleCan(role,perm,cfg){if(role==="admin")return true;cfg=cfg||permCfg();if(cfg[role]&&typeof cfg[role][perm]==="boolean")return cfg[role][perm];return (PERM_DEF[perm]||[]).indexOf(role)>=0;}
@@ -7517,12 +7518,12 @@ function renderTeamPanel(){
 var PJ={mode:"proj",ctrlPlan:{},mine:[],info:{},ms:[],team:[],hours:{},loaded:false,sel:"",sec:"",busy:false};
 var PJ_STATUS=["Planning","Active","On hold","Completed"],PJ_MS_STATUS=["Planned","In progress","Done","Delayed"];
 function canProj(){return can("proj_view");}
-function canCtrl(){return !!me&&(canProj()||PJ.mine.length>0);}
-function ctrlList(){return canProj()?allProjects():PJ.mine.filter(function(p){return allProjects().indexOf(p)>=0;});}
+function canCtrl(){return !!me&&PJ.mine.length>0;}
+function ctrlList(){return PJ.mine.filter(function(p){return allProjects().indexOf(p)>=0;});}
 function loadCtrlMine(){if(!sb||!me)return Promise.resolve();return run(sb.from("tt_proj_info").select("project,control_manager").eq("control_manager",me.email)).then(function(r){PJ.mine=(r||[]).map(function(o){return o.project;});$("tabCtrl").hidden=!canCtrl();},function(){});}
 function canProjEdit(){return can("proj_manage");}
 function loadProj(){
-  if(!sb||!me||!canCtrl())return Promise.resolve();
+  if(!sb||!me||!(canCtrl()||canProj()))return Promise.resolve();
   return Promise.all([run(sb.from("tt_proj_info").select("*")),run(sb.from("tt_proj_milestones").select("*").order("sort").order("due_date")),run(sb.from("tt_proj_team").select("*")),run(sb.from("tt_proj_hours").select("*")).catch(function(){return [];}),run(sb.from("tt_ctrl_plan").select("*")).catch(function(){return [];})]).then(function(r){PJ.ctrlPlan={};(r[4]||[]).forEach(function(o){PJ.ctrlPlan[o.project+"|"+o.discipline]=o;});PJ.hours={};(r[3]||[]).forEach(function(o){PJ.hours[o.project+"|"+o.discipline]=o;});
     PJ.info={};PJ.mine=[];(r[0]||[]).forEach(function(o){PJ.info[o.project]=o;if(me&&String(o.control_manager||"").toLowerCase()===me.email)PJ.mine.push(o.project);});$("tabCtrl").hidden=!canCtrl();PJ.ms=r[1]||[];PJ.team=r[2]||[];PJ.loaded=true;
     if(S.view==="proj")renderProj();
@@ -7649,7 +7650,7 @@ function ctrlSeniors(p){
   return panel;}
 function renderProj(){
   var ctrl=PJ.mode==="ctrl",host=clear($("pjBody")),projs=ctrl?ctrlList():allProjects(),ed=!ctrl&&canProjEdit();
-  $("pjTitle").textContent=ctrl?"Control Manager":"Projects Manager";$("pjSub").textContent=ctrl?"The projects assigned to you as control manager: data, hours, milestones and teams":"Project data, milestones, team and an automatic summary; the project manager assigns the control manager of each project";
+  $("pjTitle").textContent=ctrl?"Control Manager":"Projects Manager";$("pjSub").textContent=ctrl?"Only the projects assigned to you as control manager: your own plan, progress and the seniors' productivity":"Project data, milestones, team and an automatic summary; the project manager assigns the control manager of each project";
   if(ctrl&&!projs.length){host.append(h("p",{"class":"hint",text:"No project is assigned to you as control manager yet. The project manager assigns it from Projects Manager."}));return;}
   if(!projs.length){host.append(h("p",{"class":"hint",text:"No projects yet. The admin adds projects from Team & projects."}));return;}
   if(projs.indexOf(PJ.sel)<0)PJ.sel=projs[0];
@@ -7678,15 +7679,16 @@ function renderProj(){
   var fC=h("input",{type:"text",value:info.client,maxlength:"120",disabled:!ed}),fP=h("input",{type:"text",value:info.pm_name,maxlength:"120",disabled:!ed}),
     fS=h("input",{type:"date",value:info.start_date||"",disabled:!ed}),fE=h("input",{type:"date",value:info.end_date||"",disabled:!ed}),
     fSt=pjSel("st",PJ_STATUS,info.status,!ed),fCm=h("select",{disabled:!ed},h("option",{value:"",text:"— none —"})),fN=h("textarea",{rows:"3",maxlength:"1000",disabled:!ed},info.notes);
-  directory.slice().sort(function(a,b){return String(a.name||a.email).localeCompare(String(b.name||b.email));}).forEach(function(u){fCm.append(h("option",{value:u.email,text:(u.name||u.email)+" · "+roleName(u.role)}));});fCm.value=String(info.control_manager||"").toLowerCase();
+  directory.filter(function(u){return String(u.email).toLowerCase()===String(info.control_manager||"").toLowerCase()||allUserPerms.some(function(x){return x.perm==="ctrl_mgr"&&x.allow&&x.email.toLowerCase()===String(u.email).toLowerCase();});}).sort(function(a,b){return String(a.name||a.email).localeCompare(String(b.name||b.email));}).forEach(function(u){fCm.append(h("option",{value:u.email,text:(u.name||u.email)+" · "+roleName(u.role)}));});fCm.value=String(info.control_manager||"").toLowerCase();
   var save=h("button",{"class":"btn primary",type:"button",text:"Save project data",onclick:function(){
     if(fS.value&&fE.value&&fE.value<fS.value){toast("End date is before the start date",true);return;}
     pjSave(sb.from("tt_proj_info").upsert({project:p,client:fC.value.trim(),pm_name:fP.value.trim(),start_date:fS.value||null,end_date:fE.value||null,status:fSt.value,control_manager:fCm.value,notes:fN.value.trim(),updated_at:new Date().toISOString(),updated_by:me.email}),"Saved");}});
   host.append(h("section",{"class":"panel"},h("h3",{text:"Project data"}),
     h("div",{"class":"pj-grid"},pjField("Client",fC),pjField("Project manager",fP),pjField("Start date",fS),pjField("End date",fE),pjField("Status",fSt),pjField("Control manager",fCm)),
+    ed&&fCm.options.length<2?h("p",{"class":"hint",text:"No one has the Control Manager position yet. The admin gives it from Permissions, per person."}):null,
     pjField("Notes",fN),ed?h("div",null,save):null,
     info.updated_by?h("small",{"class":"hint",text:"Last saved by "+info.updated_by+" · "+niceDate(String(info.updated_at||"").slice(0,10))}):null));
-  if(ctrl)host.append(ctrlPanel(p,PJ.mine.indexOf(p)>=0||canProjEdit()),ctrlSummary(p),ctrlSeniors(p));else host.append(hrsPanel(p,ed),hrsSummary(p,ed));
+  if(ctrl)host.append(ctrlPanel(p,PJ.mine.indexOf(p)>=0),ctrlSummary(p),ctrlSeniors(p));else host.append(hrsPanel(p,ed),hrsSummary(p,ed));
   /* milestones */
   var tb=h("tbody");
   ms.forEach(function(m){
