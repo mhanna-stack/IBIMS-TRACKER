@@ -1310,6 +1310,7 @@ dialog.bc-imgdlg{width:min(1100px,calc(100vw - 24px))}#bcImgBox{padding:12px;tex
 .tk-switch{margin:0 0 10px}.tk-switch button{font-size:17px;padding:7px 22px}.tk-switch button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .tm-line{font-size:12.5px;color:var(--muted);padding:2px 14px 6px}.tm-line strong{color:var(--ink)}
 .tm-panel{display:flex;flex-direction:column;gap:12px;margin:0 0 14px}.tm-panel[hidden]{display:none}
+dialog.pause-ask{border:1px solid var(--line);border-radius:12px;padding:0;max-width:440px;width:92vw;background:var(--surface);color:var(--ink)}dialog.pause-ask::backdrop{background:rgba(8,20,32,.55)}.pause-ask .dlg-h,.pause-ask .kpi-body,.pause-ask .dlg-f{padding:14px 18px}.pause-ask-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.pause-ask-row small{display:block;color:var(--muted)}
 .tm-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.tm-head h3{margin:0}
 .tm-pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .tm-pcard{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;color:var(--ink)}
@@ -1412,7 +1413,7 @@ dialog.wide{width:min(980px,calc(100vw - 32px))}
 <header class="band" id="appBand" hidden>
   <div class="band-in">
     <div class="brand"><div class="logo sm" role="img" aria-label="IBIMS, Integrated BIM Services"></div><span>Team Task Tracker</span></div>
-    <nav class="views" aria-label="View"><button type="button" class="exec" id="tabMgmt" aria-pressed="false">Management dashboard</button><button type="button" id="tabTracker" aria-pressed="true">Tracker</button><button type="button" id="tabDash" aria-pressed="false">Team dashboard</button><button type="button" id="tabAtt" aria-pressed="false" hidden>Attendance <b class="badge" id="attCount" hidden>0</b></button><button type="button" id="tabDeliv" aria-pressed="false" hidden>TIDP <b class="badge" id="dlvCount" hidden>0</b></button><button type="button" id="tabKpi" aria-pressed="false" hidden>KPI</button><button type="button" id="tabProj" aria-pressed="false" hidden>Project management</button><button type="button" id="tabReview" aria-pressed="false" hidden>My review <b class="badge" id="reviewCount" hidden>0</b></button></nav>
+    <nav class="views" aria-label="View"><button type="button" class="exec" id="tabMgmt" aria-pressed="false">Management dashboard</button><button type="button" id="tabTracker" aria-pressed="true">Tracker</button><button type="button" id="tabDash" aria-pressed="false">Team dashboard</button><button type="button" id="tabAtt" aria-pressed="false" hidden>Attendance <b class="badge" id="attCount" hidden>0</b></button><button type="button" id="tabDeliv" aria-pressed="false" hidden>TIDP <b class="badge" id="dlvCount" hidden>0</b></button><button type="button" id="tabKpi" aria-pressed="false" hidden>KPI</button><button type="button" id="tabProj" aria-pressed="false" hidden>Projects Manager</button><button type="button" id="tabCtrl" aria-pressed="false" hidden>Control Manager</button><button type="button" id="tabReview" aria-pressed="false" hidden>My review <b class="badge" id="reviewCount" hidden>0</b></button></nav>
     <div class="band-tools">
       <div class="conn" id="conn"><i></i><span id="connText">Connecting…</span></div>
       <button class="btn punch" id="btnPunch" type="button" hidden></button>
@@ -1485,7 +1486,7 @@ dialog.wide{width:min(980px,calc(100vw - 32px))}
   </div>
 
   <div id="viewProj" class="view" hidden>
-    <div class="mhead"><div><h2>Project management</h2><p>Project data, milestones, team and an automatic summary</p></div></div>
+    <div class="mhead"><div><h2 id="pjTitle">Projects Manager</h2><p id="pjSub">Project data, milestones, team and an automatic summary</p></div></div>
     <div id="pjBody" class="pj-body"></div>
   </div>
 
@@ -2464,13 +2465,13 @@ function render(){
   if(S.view==="management"&&!canMgmt())S.view="tracker";
   if(S.view==="dashboard"&&me&&!can("tab_dash"))S.view="tracker";
   if(S.view==="deliv"&&me&&!can("deliv_view"))S.view="tracker";
-  if(S.view==="proj"&&me&&!canProj())S.view="tracker";
+  if(S.view==="proj"&&me&&!canCtrl())S.view="tracker";if(S.view==="proj"&&me&&PJ.mode!=="ctrl"&&!canProj())PJ.mode="ctrl";
   if(S.view==="review"&&me&&!canReview())S.view="tracker";
   if(S.view==="kpi"&&me&&me.role==="engineer")S.view="tracker";
   if(S.view==="attendance"&&me&&!canAttend())S.view="tracker";
   var rows=S.tasks.filter(match),v=S.view;
   $("tabMgmt").hidden=!canMgmt();$("btnPerms").hidden=!isAdmin();$("tabDash").hidden=true;$("tkSwitch").hidden=!can("tab_dash");Array.prototype.forEach.call(document.querySelectorAll("#tkSwitch button"),function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-v")===v));});$("btnUsers").hidden=!isAdmin();$("fEngineer").parentNode.hidden=!seesTeam();$("btnOnline").hidden=!can("see_online");
-  $("viewTracker").hidden=v!=="tracker";$("viewReview").hidden=v!=="review";$("viewAtt").hidden=v!=="attendance";$("viewKpi").hidden=v!=="kpi";$("viewDeliv").hidden=v!=="deliv";$("viewProj").hidden=v!=="proj";$("tabProj").hidden=!canProj();$("tabProj").setAttribute("aria-pressed",String(v==="proj"));$("tabDeliv").hidden=!can("deliv_view");$("tabDeliv").setAttribute("aria-pressed",String(v==="deliv"));$("tabKpi").hidden=!me||me.role==="engineer";$("tabKpi").setAttribute("aria-pressed",String(v==="kpi"));$("tabAtt").hidden=!canAttend();$("tabAtt").setAttribute("aria-pressed",String(v==="attendance"));paintPunch();$("tabReview").hidden=!canReview();$("tabReview").setAttribute("aria-pressed",String(v==="review"));paintReviewCount();$("viewDash").hidden=v!=="dashboard";$("viewMgmt").hidden=v!=="management";
+  $("viewTracker").hidden=v!=="tracker";$("viewReview").hidden=v!=="review";$("viewAtt").hidden=v!=="attendance";$("viewKpi").hidden=v!=="kpi";$("viewDeliv").hidden=v!=="deliv";$("viewProj").hidden=v!=="proj";$("tabProj").hidden=!canProj();$("tabProj").setAttribute("aria-pressed",String(v==="proj"&&PJ.mode!=="ctrl"));$("tabCtrl").hidden=!canCtrl();$("tabCtrl").setAttribute("aria-pressed",String(v==="proj"&&PJ.mode==="ctrl"));$("tabDeliv").hidden=!can("deliv_view");$("tabDeliv").setAttribute("aria-pressed",String(v==="deliv"));$("tabKpi").hidden=!me||me.role==="engineer";$("tabKpi").setAttribute("aria-pressed",String(v==="kpi"));$("tabAtt").hidden=!canAttend();$("tabAtt").setAttribute("aria-pressed",String(v==="attendance"));paintPunch();$("tabReview").hidden=!canReview();$("tabReview").setAttribute("aria-pressed",String(v==="review"));paintReviewCount();$("viewDash").hidden=v!=="dashboard";$("viewMgmt").hidden=v!=="management";
   $("filtersBox").hidden=v==="management"||v==="review"||v==="attendance"||v==="kpi"||v==="deliv"||v==="proj";$("stats").hidden=v==="management"||v==="review"||v==="attendance"||v==="kpi"||v==="deliv"||v==="proj";
   $("tabTracker").setAttribute("aria-pressed",String(v==="tracker"||v==="dashboard"));$("tabDash").setAttribute("aria-pressed",String(v==="dashboard"));$("tabMgmt").setAttribute("aria-pressed",String(v==="management"));
   if(v==="proj")renderProj();
@@ -2649,8 +2650,9 @@ function subscribe(){
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_tidp_sources"},function(){dlvLater();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_team"},function(){teamLater();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_scope"},function(){teamLater();})
-      .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_info"},function(){pjLater();})
+      .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_info"},function(){pjLater();loadCtrlMine();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_hours"},function(){pjLater();})
+      .on("postgres_changes",{event:"*",schema:"public",table:"tt_ctrl_plan"},function(){pjLater();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_free"},function(){teamLater();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_milestones"},function(){pjLater();})
       .on("postgres_changes",{event:"*",schema:"public",table:"tt_proj_team"},function(){pjLater();})
@@ -2800,7 +2802,7 @@ function upsertRound(o){
 function loadRounds(){
   var out=[],size=1000;
   function page(from){
-    return run(sb.from("tt_rounds").select("id,task_id,round,est,actual,status,done_at,kind,work_date,created_at").order("round").order("id").range(from,from+size-1))
+    return run(sb.from("tt_rounds").select("id,task_id,round,est,actual,status,done_at,kind,work_date,created_at,est_reason").order("round").order("id").range(from,from+size-1))
       .then(function(d){d=d||[];out=out.concat(d);return d.length===size?page(from+size):out;});
   }
   return page(0).then(function(all){S.rounds=all.map(row2round);indexRounds();});
@@ -2818,6 +2820,7 @@ function roundInput(r,field,props){
   inp.addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();inp.blur();}else if(ev.key==="Escape"){inp.value=num(r[field])?fmt(r[field]):"";inp.blur();}});
   return inp;
 }
+var estWhy="";
 function commitRound(r,field,inp){
   if(rebuilding||!sb||inp.disabled)return;
   var v=num(inp.value);
@@ -2830,10 +2833,14 @@ function commitRound(r,field,inp){
       .catch(function(e){toast(/tt_set_est|does not exist|schema cache/i.test(String(e&&e.message))?"Run the new database setup (version 36) in Supabase first.":writeError(e),true);render();});
     return;}
   if((isEng()||isMine(tk))&&field==="est"&&v>0){
-    var ok=false;try{ok=window.confirm("Set "+fmt(v)+" h as the estimate for this comment?\n\nYou can set it only once. After that only your lead can change it.");}catch(e){ok=true;}
-    if(!ok){inp.value="";return;}}
+    var ok=false,why="";
+    if(r.kind!=="nextday"){try{why=window.prompt("Set "+fmt(v)+" h as the estimate for this comment.\n\nWhy do you need these extra hours? (required)\n\nYou can set the estimate only once. After that only your lead can change it.","");}catch(e){why=null;}
+      why=why===null?null:String(why).trim().slice(0,300);ok=!!why;if(why!==null&&!why){toast("Write the reason for the extra hours first.",true);}}
+    else{try{ok=window.confirm("Set "+fmt(v)+" h as the estimate for this row?\n\nYou can set it only once. After that only your lead can change it.");}catch(e){ok=true;}}
+    if(!ok){inp.value="";return;}
+    if(why)estWhy=why;}
   if(isEng()&&field!=="est")return;
-  var patch={};patch[field]=v;inp.disabled=true;
+  var patch={};patch[field]=v;if(field==="est"&&estWhy){patch.est_reason=estWhy;}estWhy="";inp.disabled=true;
   run(sb.from("tt_rounds").update(patch).eq("id",r.id).select().single()).then(function(d){
     upsertRound(d);toast((field==="est"?"Estimated hours saved":"Actual hours saved")+(isEng()||isMine(tk)?" and locked":""));render();
   }).catch(function(e){toast(writeError(e),true);render();});
@@ -2862,6 +2869,7 @@ function roundRow(t,r,fl,more){
         :h("span",{"class":"rd-pill rd-open",text:nd?"In progress":"Comment open"}),
     (!done&&ed)?h("button",{"class":"btn small primary",type:"button",onclick:function(ev){roundDone(r,ev.currentTarget);}},nd?"Mark finished":"Mark comment done"):null,
     h("span",{"class":"pause-meta",text:"Remaining "+fmt(rem)+" h"+(r.created_at?" · added "+niceStamp(r.created_at):"")}),
+    (!nd&&r.est_reason)?h("span",{"class":"pause-meta",title:"Why the extra hours were needed",text:"Reason: "+r.est_reason}):null,
     mg?rowDeleteBtn("r"+r.id,roundLabel(t,r),function(btn){roundDelete(t,r,btn);}):null)));
 }
 /* ---------- admin, team leader and senior control the rows under a task ---------- */
@@ -3726,7 +3734,7 @@ function enter(session){
   return run(sb.from("tt_users").select("email,full_name,role,engineer,discipline,active").eq("email",email).maybeSingle()).then(function(row){
     if(!row||!row.active){me=null;showAuth("blocked",email+" is not activated for this tracker. Ask the admin to add it under Users.");return null;}
     me=row;S.tasksLoaded=false;S.settingsLoaded=false;S.conn="wait";showApp();startPresence();startReminders();startMotd();startTick();loadReview();startLive();loadAtt();
-    lastFull=Date.now();return loadAll().then(function(){subscribe();startBc();startPR();loadDeliv();loadFb();loadChats();loadProj();loadTeam();if(S.view==="kpi")loadKpi();});
+    lastFull=Date.now();return loadAll().then(function(){subscribe();startBc();startPR();loadDeliv();loadFb();loadChats();loadProj();loadCtrlMine();loadTeam();if(S.view==="kpi")loadKpi();});
   }).catch(function(e){
     var m=(e&&e.message)||"",c=(e&&e.code)||"";
     if(c==="42P01"||c==="PGRST205"||c==="PGRST202"||/does not exist|could not find the (table|function)/i.test(m))showAuth("blocked","The database is not set up yet. Run supabase-setup.sql in the Supabase SQL Editor, then reload this page.");
@@ -4075,7 +4083,7 @@ function stateLabel(x){
   return {free:"No open task",working:"Working",paused:"Paused",idle:"Timer off",waiting:"Not confirmed",stopped:x.task?x.task.status:"Stopped"}[x.kind];
 }
 function renderFree0(v){
-  var box=$("freeBox"),show=can("see_free")&&S.tasksLoaded&&S.settingsLoaded&&v!=="dashboard"&&v!=="review"&&v!=="kpi"&&v!=="attendance"&&v!=="deliv"&&v!=="management";
+  var box=$("freeBox"),show=can("see_free")&&S.tasksLoaded&&S.settingsLoaded&&v!=="dashboard"&&v!=="review"&&v!=="kpi"&&v!=="attendance"&&v!=="deliv"&&v!=="management"&&v!=="proj";
   box.hidden=!show;if(!show)return;clear(box);
   var list=teamStates(),c={free:0,working:0,paused:0,soon:0,stopped:0,idle:0,waiting:0};
   list.forEach(function(x){c[x.kind]++;if(x.soon)c.soon++;});
@@ -5973,7 +5981,7 @@ var PERMS=[
     ["clock_in","Clock in and out","Has the Clock in button; can ask for leave and permission"]]],
   ["TIDP",[["deliv_view","TIDP","See the TIDP tab with drawing target dates and get the due-soon alerts"],
     ["deliv_manage","Manage TIDP","Upload or remove a TIDP list, set a drawing's status and give drawings to engineers"]]],
-  ["Projects",[["proj_view","Project management tab","See project data, milestones, team and the summary"],
+  ["Projects",[["proj_view","Projects Manager tab","See project data, milestones, team and the summary"],
     ["proj_manage","Manage projects","Edit project data, milestones and the project team"]]],
   ["KPI",[["kpi_hr","KPI · HR part","Fill the HR part of the monthly KPI"],
     ["kpi_mgr","KPI · Direct manager part","For people below them in their discipline"],
@@ -6694,7 +6702,7 @@ setInterval(function(){try{if(S.view==="management"&&me&&!document.hidden&&!(doc
 /* Available now, one chip per discipline; click a discipline to see who is in it */
 var freeOpen=(function(){try{return localStorage.getItem("stt.freeDisc")||"";}catch(e){return "";}})();
 function renderFree(v){
-  var box=$("freeBox"),show=can("see_free")&&S.tasksLoaded&&S.settingsLoaded&&v!=="dashboard"&&v!=="review"&&v!=="kpi"&&v!=="attendance"&&v!=="deliv"&&v!=="management";
+  var box=$("freeBox"),show=can("see_free")&&S.tasksLoaded&&S.settingsLoaded&&v!=="dashboard"&&v!=="review"&&v!=="kpi"&&v!=="attendance"&&v!=="deliv"&&v!=="management"&&v!=="proj";
   box.hidden=!show;if(!show)return;clear(box);
   var list=teamStates();
   var discs=DISC.map(function(d){return d.k;}).filter(function(k){return list.some(function(x){return inDisc(x.e,k);});});
@@ -7279,7 +7287,7 @@ function loadHours(){var day=$("hrDay").value||today(),host=clear($("hrBody"));h
 function mgTeamSec(p,pl){
   var secs=DISC.map(function(x){return x.k;}).filter(function(d){return teamSenior(p,d)||teamJuniors(p,d).length||pl.some(function(t){return t.discipline===d;});});
   var sec=h("section",{"class":"panel mg-sec"},h("div",{"class":"mg-sh"},h("h3",{text:"Sections & teams"}),h("p",{text:"senior, team and summary of each section · same period as above"})));
-  if(!secs.length){sec.append(h("p",{"class":"hint",text:"No sections yet. The project manager sets the seniors and teams in Project management."}));return sec;}
+  if(!secs.length){sec.append(h("p",{"class":"hint",text:"No sections yet. The project manager sets the seniors and teams in Projects Manager."}));return sec;}
   if(MG.sec&&secs.indexOf(MG.sec)<0)MG.sec="";
   sec.append(mgPick([["","All sections"]].concat(secs.map(function(d){return [d,discName(d,p)];})),MG.sec,function(v){MG.sec=v;render();}));
   (MG.sec?[MG.sec]:secs).forEach(function(d){sec.append(tmBlock(p,d,pl.filter(function(t){return t.discipline===d;}),{plain:true,ro:true}));});
@@ -7506,14 +7514,17 @@ function renderTeamPanel(){
 /* the two old tabs are one: Tracker, with Tasks and Summary buttons */
 (function(){var sw=$("tkSwitch");if(!sw)return;Array.prototype.forEach.call(sw.querySelectorAll("button"),function(b){b.addEventListener("click",function(){setView(b.getAttribute("data-v"));});});})();
 /* ---------- Project Management tab (version 45) ---------- */
-var PJ={info:{},ms:[],team:[],hours:{},loaded:false,sel:"",sec:"",busy:false};
+var PJ={mode:"proj",ctrlPlan:{},mine:[],info:{},ms:[],team:[],hours:{},loaded:false,sel:"",sec:"",busy:false};
 var PJ_STATUS=["Planning","Active","On hold","Completed"],PJ_MS_STATUS=["Planned","In progress","Done","Delayed"];
 function canProj(){return can("proj_view");}
+function canCtrl(){return !!me&&(canProj()||PJ.mine.length>0);}
+function ctrlList(){return canProj()?allProjects():PJ.mine.filter(function(p){return allProjects().indexOf(p)>=0;});}
+function loadCtrlMine(){if(!sb||!me)return Promise.resolve();return run(sb.from("tt_proj_info").select("project,control_manager").eq("control_manager",me.email)).then(function(r){PJ.mine=(r||[]).map(function(o){return o.project;});$("tabCtrl").hidden=!canCtrl();},function(){});}
 function canProjEdit(){return can("proj_manage");}
 function loadProj(){
-  if(!sb||!me||!canProj())return Promise.resolve();
-  return Promise.all([run(sb.from("tt_proj_info").select("*")),run(sb.from("tt_proj_milestones").select("*").order("sort").order("due_date")),run(sb.from("tt_proj_team").select("*")),run(sb.from("tt_proj_hours").select("*")).catch(function(){return [];})]).then(function(r){PJ.hours={};(r[3]||[]).forEach(function(o){PJ.hours[o.project+"|"+o.discipline]=o;});
-    PJ.info={};(r[0]||[]).forEach(function(o){PJ.info[o.project]=o;});PJ.ms=r[1]||[];PJ.team=r[2]||[];PJ.loaded=true;
+  if(!sb||!me||!canCtrl())return Promise.resolve();
+  return Promise.all([run(sb.from("tt_proj_info").select("*")),run(sb.from("tt_proj_milestones").select("*").order("sort").order("due_date")),run(sb.from("tt_proj_team").select("*")),run(sb.from("tt_proj_hours").select("*")).catch(function(){return [];}),run(sb.from("tt_ctrl_plan").select("*")).catch(function(){return [];})]).then(function(r){PJ.ctrlPlan={};(r[4]||[]).forEach(function(o){PJ.ctrlPlan[o.project+"|"+o.discipline]=o;});PJ.hours={};(r[3]||[]).forEach(function(o){PJ.hours[o.project+"|"+o.discipline]=o;});
+    PJ.info={};PJ.mine=[];(r[0]||[]).forEach(function(o){PJ.info[o.project]=o;if(me&&String(o.control_manager||"").toLowerCase()===me.email)PJ.mine.push(o.project);});$("tabCtrl").hidden=!canCtrl();PJ.ms=r[1]||[];PJ.team=r[2]||[];PJ.loaded=true;
     if(S.view==="proj")renderProj();
   },function(e){PJ.loaded=true;if(S.view==="proj")toast(writeError(e),true);});
 }
@@ -7574,8 +7585,72 @@ function hrsSummary(p,ed){
   panel.append(h("div",{"class":"tablewrap"},h("table",{"class":"plain"},h("thead",null,h("tr",null,["Department","Planned h","Actual h","Remaining h","Hours used","Progress","Gap","Forecast h","Status"].map(function(c,i){return h("th",{text:c,"class":i&&i<8?"r":""});}))),tb)));
   if(!C.rows.length)panel.append(h("p",{"class":"hint",text:"No departments in scope yet."}));
   return panel;}
+
+/* ---------- Control Manager: his own plan, the time of the project, manual progress and the productivity of the seniors ---------- */
+function ctrlRow(p,d){return PJ.ctrlPlan[p+"|"+d]||null;}
+function ctrlDays(a,b){return Math.round((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/864e5);}
+function ctrlCalc(p){
+  var H=hrsCalc(p,false),rows=[],sumP=0,anyP=false,wp=0,wg=0,tr=ctrlRow(p,"*");
+  H.rows.forEach(function(x){var r=ctrlRow(p,x.d),pl=r&&r.planned!==null&&r.planned!==undefined?+r.planned:null,pg=r&&r.progress!==null&&r.progress!==undefined?+r.progress:null;
+    if(pl!==null){sumP+=pl;anyP=true;}if(pg!==null&&pl){wp+=pl;wg+=pl*pg;}rows.push({d:x.d,pm:x.planned,planned:pl,actual:x.actual,progress:pg,row:r});});
+  var tp=tr&&tr.planned!==null&&tr.planned!==undefined?+tr.planned:(anyP?sumP:null),tg=tr&&tr.progress!==null&&tr.progress!==undefined?+tr.progress:(wp>0?wg/wp:null);
+  var tot={d:"*",pm:H.tot.planned,planned:tp,actual:H.tot.actual,progress:tg,row:tr,auto:{planned:anyP?sumP:null,progress:wp>0?wg/wp:null}};
+  rows.concat([tot]).forEach(function(x){x.remain=x.planned!==null?x.planned-x.actual:null;x.used=x.planned?x.actual/x.planned*100:null;x.gap=(x.used!==null&&x.progress!==null)?x.progress-x.used:null;x.fc=(x.progress&&x.progress>0)?x.actual/(x.progress/100):null;});
+  return {rows:rows,tot:tot};}
+function ctrlPanel(p,ed){
+  var C=ctrlCalc(p),tr=C.tot,panel=h("section",{"class":"panel"});
+  var inp=function(v,ph){return h("input",{type:"number",min:"0",step:"0.5",value:v===null||v===undefined?"":String(v),placeholder:ph||"",disabled:!ed,style:"width:92px"});},
+    pci=function(v,ph){return h("input",{type:"number",min:"0",max:"100",step:"0.5",value:v===null||v===undefined?"":String(Math.round(v*10)/10),placeholder:ph||"",disabled:!ed,style:"width:78px"});};
+  var fS=h("input",{type:"date",value:(tr.row&&tr.row.plan_start)||"",disabled:!ed}),fE=h("input",{type:"date",value:(tr.row&&tr.row.plan_end)||"",disabled:!ed}),fN=h("textarea",{rows:"2",maxlength:"1000",disabled:!ed},(tr.row&&tr.row.note)||"");
+  panel.append(h("h3",{text:"Control plan"}),h("p",{"class":"hint",text:"Your own plan, separate from the project manager's: the hours you estimate for each department, the dates you plan, and the progress you type by hand. The actual hours come from the tracker."}),
+    h("div",{"class":"pj-grid"},pjField("Planned start",fS),pjField("Planned end",fE)),pjField("Notes",fN));
+  var tb=h("tbody"),ctl=[];
+  C.rows.forEach(function(x){var pI=inp(x.planned,x.pm!==null?"PM "+hrsFmt(x.pm):""),gI=pci(x.progress,"");ctl.push({d:x.d,p:pI,g:gI,row:x.row});
+    tb.append(h("tr",null,h("td",{text:discName(x.d,p)}),h("td",{"class":"num",text:x.pm===null?"—":hrsFmt(x.pm)}),h("td",null,pI),h("td",{"class":"num"},h("b",{text:hrsFmt(x.actual)})),h("td",null,gI)));});
+  var tp=inp(tr.row&&tr.row.planned!==null&&tr.row.planned!==undefined?tr.row.planned:null,tr.auto.planned!==null?"sum "+hrsFmt(tr.auto.planned):""),tg=pci(tr.row&&tr.row.progress!==null&&tr.row.progress!==undefined?tr.row.progress:null,tr.auto.progress!==null?"auto "+hrsFmt(tr.auto.progress):"");
+  tb.append(h("tr",{"class":"tot"},h("td",null,h("b",{text:"Whole project"})),h("td",{"class":"num",text:tr.pm===null?"—":hrsFmt(tr.pm)}),h("td",null,tp),h("td",{"class":"num"},h("b",{text:hrsFmt(tr.actual)})),h("td",null,tg)));
+  panel.append(h("div",{"class":"tablewrap"},h("table",{"class":"plain"},h("thead",null,h("tr",null,["Department","PM planned h","Control planned h","Actual h (tracker)","Progress % (typed)"].map(function(c){return h("th",{text:c});}))),tb)));
+  if(ed)panel.append(h("div",null,h("button",{"class":"btn primary",type:"button",onclick:function(){
+    var nv=function(el){return el.value===""?null:Math.max(0,parseFloat(el.value)||0);},pg=function(el){return el.value===""?null:Math.min(100,Math.max(0,parseFloat(el.value)||0));},up=[],del=[],now=new Date().toISOString();
+    if(fS.value&&fE.value&&fE.value<fS.value){toast("The end is before the start",true);return;}
+    ctl.forEach(function(c){var pl=nv(c.p),g=pg(c.g);if(pl===null&&g===null){if(c.row)del.push(c.d);return;}up.push({project:p,discipline:c.d,planned:pl,progress:g,updated_by:me.email,updated_at:now});});
+    var tpv=nv(tp),tgv=pg(tg);if(tpv!==null||tgv!==null||fS.value||fE.value||fN.value.trim())up.push({project:p,discipline:"*",planned:tpv,progress:tgv,plan_start:fS.value||null,plan_end:fE.value||null,note:fN.value.trim(),updated_by:me.email,updated_at:now});else if(tr.row)del.push("*");
+    var q=Promise.resolve();if(del.length)q=q.then(function(){return run(sb.from("tt_ctrl_plan").delete().eq("project",p).in("discipline",del));});
+    if(up.length)q=q.then(function(){return run(sb.from("tt_ctrl_plan").upsert(up,{onConflict:"project,discipline"}));});
+    PJ.busy=true;q.then(function(){PJ.busy=false;toast("Saved");return loadProj();},function(e){PJ.busy=false;toast(writeError(e),true);});}},"Save control plan")));
+  return panel;}
+function ctrlSummary(p){
+  var C=ctrlCalc(p),panel=h("section",{"class":"panel"}),pc=function(v){return v===null||v===undefined?"—":(Math.round(v*10)/10)+"%";},tr=C.tot;
+  panel.append(h("h3",{text:"Hours and time against your plan"}));
+  var st=h("div",{"class":"stats"}),rw=tr.row,t0=rw&&rw.plan_start,t1=rw&&rw.plan_end,el=null,left="—";
+  if(t0&&t1&&t1>t0){el=Math.max(0,Math.min(100,ctrlDays(t0,today())/ctrlDays(t0,t1)*100));var n=ctrlDays(today(),t1);left=n<0?Math.abs(n)+" days past the end":n+" days left";}
+  var sg=(el!==null&&tr.progress!==null)?tr.progress-el:null;
+  st.append(stat("Time elapsed",el===null?"—":Math.round(el)+"%","",left),stat("Progress (typed)",pc(tr.progress),"",tr.row&&tr.row.progress!==null?"typed by you":"from the departments"),
+    stat("Schedule gap",sg===null?"—":(sg>0?"+":"")+Math.round(sg)+" pts","","progress − time elapsed",sg!==null&&sg<-10),stat("Hours used",pc(tr.used),"",tr.planned===null?"no plan":hrsFmt(tr.actual)+" of "+hrsFmt(tr.planned)+" h",tr.remain!==null&&tr.remain<0));
+  panel.append(st);
+  var tb=h("tbody"),line=function(x,label,cls){var s2=hrsStatus(x);tb.append(h("tr",{"class":cls||""},h("td",null,cls?h("b",{text:label}):h("span",{text:label})),h("td",{"class":"num",text:x.planned===null?"—":hrsFmt(x.planned)}),h("td",{"class":"num",text:hrsFmt(x.actual)}),
+    h("td",{"class":"num"+(x.remain!==null&&x.remain<0?" pj-late":""),text:x.remain===null?"—":hrsFmt(x.remain)}),h("td",{"class":"num",text:pc(x.used)}),h("td",{"class":"num",text:pc(x.progress)}),
+    h("td",{"class":"num"+(x.gap!==null&&x.gap<-10?" pj-late":""),text:x.gap===null?"—":(x.gap>0?"+":"")+(Math.round(x.gap*10)/10)+" pts"}),h("td",{"class":"num",text:x.fc===null?"—":hrsFmt(x.fc)}),h("td",null,h("span",{"class":"tm-opt"+(s2[1]==="bad"?" none":""),text:s2[0]}))));};
+  C.rows.forEach(function(x){line(x,discName(x.d,p));});line(tr,"Whole project","tot");
+  panel.append(h("div",{"class":"tablewrap"},h("table",{"class":"plain"},h("thead",null,h("tr",null,["Department","Control planned h","Actual h","Remaining h","Hours used","Progress","Gap","Forecast h","Status"].map(function(c,i){return h("th",{text:c,"class":i&&i<8?"r":""});}))),tb)),
+    h("p",{"class":"hint",text:"Gap = progress − hours used (negative: hours are used faster than the work advances). Forecast = actual hours ÷ progress."}));
+  return panel;}
+function ctrlSeniors(p){
+  var panel=h("section",{"class":"panel"}),tb=h("tbody"),since=(function(){var d=new Date();d.setDate(d.getDate()-13);return d.toISOString().slice(0,10);})(),any=false;
+  panel.append(h("h3",{text:"Seniors · productivity"}),h("p",{"class":"hint",text:"From the tracker, for the tasks of this project in each section. Efficiency = estimated hours ÷ actual hours of the completed tasks (100% means the work took as long as estimated; above 100% is faster). Delay rate = delayed tasks ÷ all tasks."}));
+  DISC.forEach(function(dd){var d=dd.k,sr=teamSenior(p,d),jr=teamJuniors(p,d),rows=S.tasks.filter(function(t){return t.project===p&&t.discipline===d;});if(!sr&&!rows.length)return;any=true;
+    var m=tmSum(rows),dn=rows.filter(function(t){return t.status==="Completed";}),de=0,da=0,r14=0,engs={};
+    dn.forEach(function(t){de+=estT(t);da+=liveAct(t);});rows.forEach(function(t){if(String(t.date)>=since)r14+=liveAct(t);if(t.engineer)engs[t.engineer]=1;});
+    tb.append(h("tr",null,h("td",{text:discName(d,p)}),h("td",{text:sr?seniorName(sr):"— not set —"}),h("td",{"class":"num",text:String(Math.max(jr.length,Object.keys(engs).length))}),h("td",{"class":"num",text:m.done+" / "+m.n}),
+      h("td",{"class":"num",text:m.n?Math.round(m.late/m.n*100)+"%":"—"}),h("td",{"class":"num",text:hrsFmt(m.est)}),h("td",{"class":"num",text:hrsFmt(m.act)}),h("td",{"class":"num",text:da>0?Math.round(de/da*100)+"%":"—"}),
+      h("td",{"class":"num",text:pctTxt(m.prog)}),h("td",{"class":"num",text:hrsFmt(r14)})));});
+  if(!any){panel.append(h("p",{"class":"hint",text:"No section has a senior or tasks yet."}));return panel;}
+  panel.append(h("div",{"class":"tablewrap"},h("table",{"class":"plain"},h("thead",null,h("tr",null,["Section","Senior","Engineers","Done / tasks","Delay rate","Estimated h","Actual h","Efficiency","Progress (tracker)","Last 14 days h"].map(function(c,i){return h("th",{text:c,"class":i>1?"r":""});}))),tb)));
+  return panel;}
 function renderProj(){
-  var host=clear($("pjBody")),projs=allProjects(),ed=canProjEdit();
+  var ctrl=PJ.mode==="ctrl",host=clear($("pjBody")),projs=ctrl?ctrlList():allProjects(),ed=!ctrl&&canProjEdit();
+  $("pjTitle").textContent=ctrl?"Control Manager":"Projects Manager";$("pjSub").textContent=ctrl?"The projects assigned to you as control manager: data, hours, milestones and teams":"Project data, milestones, team and an automatic summary; the project manager assigns the control manager of each project";
+  if(ctrl&&!projs.length){host.append(h("p",{"class":"hint",text:"No project is assigned to you as control manager yet. The project manager assigns it from Projects Manager."}));return;}
   if(!projs.length){host.append(h("p",{"class":"hint",text:"No projects yet. The admin adds projects from Team & projects."}));return;}
   if(projs.indexOf(PJ.sel)<0)PJ.sel=projs[0];
   var p=PJ.sel,seg=h("div",{"class":"seg"});
@@ -7602,15 +7677,16 @@ function renderProj(){
   /* project data */
   var fC=h("input",{type:"text",value:info.client,maxlength:"120",disabled:!ed}),fP=h("input",{type:"text",value:info.pm_name,maxlength:"120",disabled:!ed}),
     fS=h("input",{type:"date",value:info.start_date||"",disabled:!ed}),fE=h("input",{type:"date",value:info.end_date||"",disabled:!ed}),
-    fSt=pjSel("st",PJ_STATUS,info.status,!ed),fN=h("textarea",{rows:"3",maxlength:"1000",disabled:!ed},info.notes);
+    fSt=pjSel("st",PJ_STATUS,info.status,!ed),fCm=h("select",{disabled:!ed},h("option",{value:"",text:"— none —"})),fN=h("textarea",{rows:"3",maxlength:"1000",disabled:!ed},info.notes);
+  directory.slice().sort(function(a,b){return String(a.name||a.email).localeCompare(String(b.name||b.email));}).forEach(function(u){fCm.append(h("option",{value:u.email,text:(u.name||u.email)+" · "+roleName(u.role)}));});fCm.value=String(info.control_manager||"").toLowerCase();
   var save=h("button",{"class":"btn primary",type:"button",text:"Save project data",onclick:function(){
     if(fS.value&&fE.value&&fE.value<fS.value){toast("End date is before the start date",true);return;}
-    pjSave(sb.from("tt_proj_info").upsert({project:p,client:fC.value.trim(),pm_name:fP.value.trim(),start_date:fS.value||null,end_date:fE.value||null,status:fSt.value,notes:fN.value.trim(),updated_at:new Date().toISOString(),updated_by:me.email}),"Saved");}});
+    pjSave(sb.from("tt_proj_info").upsert({project:p,client:fC.value.trim(),pm_name:fP.value.trim(),start_date:fS.value||null,end_date:fE.value||null,status:fSt.value,control_manager:fCm.value,notes:fN.value.trim(),updated_at:new Date().toISOString(),updated_by:me.email}),"Saved");}});
   host.append(h("section",{"class":"panel"},h("h3",{text:"Project data"}),
-    h("div",{"class":"pj-grid"},pjField("Client",fC),pjField("Project manager",fP),pjField("Start date",fS),pjField("End date",fE),pjField("Status",fSt)),
+    h("div",{"class":"pj-grid"},pjField("Client",fC),pjField("Project manager",fP),pjField("Start date",fS),pjField("End date",fE),pjField("Status",fSt),pjField("Control manager",fCm)),
     pjField("Notes",fN),ed?h("div",null,save):null,
     info.updated_by?h("small",{"class":"hint",text:"Last saved by "+info.updated_by+" · "+niceDate(String(info.updated_at||"").slice(0,10))}):null));
-  host.append(hrsPanel(p,ed),hrsSummary(p,ed));
+  if(ctrl)host.append(ctrlPanel(p,PJ.mine.indexOf(p)>=0||canProjEdit()),ctrlSummary(p),ctrlSeniors(p));else host.append(hrsPanel(p,ed),hrsSummary(p,ed));
   /* milestones */
   var tb=h("tbody");
   ms.forEach(function(m){
@@ -7632,10 +7708,36 @@ function renderProj(){
   var tsec=h("section",{"class":"panel"},h("h3",{text:"Sections & teams"}),
     mgPick([["","All sections"]].concat(secs.map(function(d){return [d,discName(d,p)];})),PJ.sec,function(v){PJ.sec=v;renderProj();}));
   if(!secs.length)tsec.append(h("p",{"class":"hint",text:"No sections yet."}));
-  (PJ.sec?[PJ.sec]:secs).forEach(function(d){tsec.append(tmBlock(p,d,null,{plain:true}));});
+  (PJ.sec?[PJ.sec]:secs).forEach(function(d){tsec.append(tmBlock(p,d,null,ctrl?{plain:true,ro:true}:{plain:true}));});
   host.append(tsec);
 }
 
+
+/* ---------- a paused timer or an on-hold task asks for a confirmation every 15 minutes ---------- */
+var PAUSE_ASK_MS=15*60000,pauseAsk={};
+(function(){try{pauseAsk=JSON.parse(localStorage.getItem("tt-pause-ask")||"{}")||{};}catch(e){pauseAsk={};}})();
+function savePauseAsk(){try{var k=Object.keys(pauseAsk);if(k.length>60)k.sort(function(a,b){return pauseAsk[a]-pauseAsk[b];}).slice(0,k.length-60).forEach(function(x){delete pauseAsk[x];});localStorage.setItem("tt-pause-ask",JSON.stringify(pauseAsk));}catch(e){}}
+function pauseWatchItems(){
+  var out=[];if(!me||!me.engineer||!S.tasksLoaded)return out;
+  S.tasks.forEach(function(t){if(!isMine(t)||t.status==="Completed")return;
+    var p=openPauseOf(t);
+    if(p&&p.reason!=="Continues next day"&&String(p.reason).indexOf("Another task")!==0){out.push({key:"p"+p.id,t:t,since:Date.parse(p.started_at),label:p.reason||"Paused",timer:true});}
+    else if(t.status==="On Hold"&&t.paused_at){out.push({key:"h"+t.id+String(t.paused_at),t:t,since:Date.parse(t.paused_at),label:"On hold"+(t.reason?" · "+t.reason:""),timer:false});}});
+  return out;}
+var pauseDlg=null;
+function pauseWatch(){
+  if(pauseDlg||!me)return;var n=nowMs(),due=pauseWatchItems().filter(function(x){var last=Math.max(x.since||0,pauseAsk[x.key]||0);return n-last>=PAUSE_ASK_MS;});
+  if(!due.length)return;
+  var d=h("dialog",{"class":"pause-ask","aria-label":"Are you still on a pause?"}),list=h("div"),close=function(){try{d.close();}catch(e){}d.remove();pauseDlg=null;document.title=baseTitleNow();};
+  due.forEach(function(x){var mins=Math.max(1,Math.round((n-x.since)/60000));
+    list.append(h("div",{"class":"pause-ask-row"},h("div",null,h("b",{text:x.t.task||"Task"}),h("small",{text:(x.t.project?x.t.project+" · ":"")+x.label+" · "+mins+" min"})),
+      x.timer?h("button",{"class":"btn primary small",type:"button",onclick:function(ev){timerAct(x.t,"start","",ev.currentTarget).then(function(){delete pauseAsk[x.key];savePauseAsk();});due=due.filter(function(y){return y!==x;});ev.currentTarget.parentNode.remove();if(!due.length)close();}},"Resume work"):null));});
+  d.append(h("div",{"class":"dlg-h"},h("h3",{text:"Are you still on a pause?"})),h("div",{"class":"kpi-body"},h("p",{"class":"hint",text:"A pause should not run long. Confirm that you are still away, or resume the work. You will be asked again in 15 minutes."}),list),
+    h("div",{"class":"dlg-f"},h("button",{"class":"btn primary",type:"button",onclick:function(){var t=nowMs();due.forEach(function(x){pauseAsk[x.key]=t;});savePauseAsk();close();}},"Yes, I am still paused")));
+  document.body.append(d);pauseDlg=d;d.addEventListener("cancel",function(ev){ev.preventDefault();});try{d.showModal();}catch(e){d.setAttribute("open","");}
+  beep();var on=false,ft=setInterval(function(){if(!pauseDlg){clearInterval(ft);return;}on=!on;document.title=on?"⏸ Still on a pause?":baseTitleNow();},1000);
+}
+setInterval(function(){try{pauseWatch();}catch(e){}},30000);
 
 /* final KPI report of the month as a PDF (the browser's Save as PDF): one table per department with the three parts, the final score and the rating */
 function exportKpiPdf(){
@@ -7662,7 +7764,7 @@ function exportKpiPdf(){
   window.addEventListener("afterprint",fin);setTimeout(function(){try{window.print();}catch(e){fin();}},300);
 }
 (function(){var b=$("kpiPdfBtn");if(b)b.addEventListener("click",exportKpiPdf);})();
-(function(){var t=$("tabProj");if(!t)return;t.addEventListener("click",function(){setView("proj");loadProj();});})();
+(function(){var t=$("tabProj"),c=$("tabCtrl");if(t)t.addEventListener("click",function(){PJ.mode="proj";setView("proj");loadProj();});if(c)c.addEventListener("click",function(){PJ.mode="ctrl";setView("proj");loadProj();});})();
 /* keep the scroll position when a screen is redrawn (opening a row, switching a tab or a filter) */
 (function(){
   function keep(f){return function(){var y=window.pageYOffset,x=window.pageXOffset,r=f.apply(this,arguments);if(window.pageYOffset!==y)window.scrollTo(x,y);return r;};}
