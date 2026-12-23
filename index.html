@@ -1311,7 +1311,7 @@ dialog.bc-imgdlg{width:min(1100px,calc(100vw - 24px))}#bcImgBox{padding:12px;tex
 .tm-line{font-size:12.5px;color:var(--muted);padding:2px 14px 6px}.tm-line strong{color:var(--ink)}
 .tm-panel{display:flex;flex-direction:column;gap:12px;margin:0 0 14px}.tm-panel[hidden]{display:none}
 dialog.pause-ask{border:1px solid var(--line);border-radius:12px;padding:0;max-width:440px;width:92vw;background:var(--surface);color:var(--ink)}dialog.pause-ask::backdrop{background:rgba(8,20,32,.55)}.pause-ask .dlg-h,.pause-ask .kpi-body,.pause-ask .dlg-f{padding:14px 18px}.pause-ask-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.pause-ask-row small{display:block;color:var(--muted)}
-.u-cm{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted);cursor:pointer}
+.u-cm{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted)}.u-cm select{flex:1;min-width:0}
 .tm-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.tm-head h3{margin:0}
 .tm-pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .tm-pcard{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;color:var(--ink)}
@@ -1964,7 +1964,7 @@ dialog.wide{width:min(980px,calc(100vw - 32px))}
         <label class="field"><span>Password</span><input type="text" id="uPass" autocomplete="off" maxlength="72"></label>
       </div>
       <div class="addrow">
-        <label class="field"><span>Position</span><select id="uRole"><option value="engineer">Engineer</option><option value="engineera">Engineer A</option><option value="coordinator">Coordinator</option><option value="midsenior">Mid Senior</option><option value="senior">Senior</option><option value="teamleader">Team leader</option><option value="sectionhead">Section head</option><option value="projectmanager">Project manager</option><option value="topmanagement">Top management</option><option value="admin">Admin</option></select></label>
+        <label class="field"><span>Position</span><select id="uRole"><option value="engineer">Engineer</option><option value="engineera">Engineer A</option><option value="coordinator">Coordinator</option><option value="seniorcoordinator">Senior coordinator</option><option value="midsenior">Mid Senior</option><option value="senior">Senior</option><option value="teamleader">Team leader</option><option value="sectionhead">Section head</option><option value="controlmanager">Control manager</option><option value="projectmanager">Project manager</option><option value="topmanagement">Top management</option><option value="admin">Admin</option></select></label>
         <label class="field" id="uEngWrap"><span>Engineer name on the tracker</span><select id="uEng"></select></label>
         <label class="field" id="uDiscWrap" hidden><span>Discipline they lead</span><select id="uDisc"></select></label>
         <button class="btn primary" id="btnUserAdd" type="submit">Add user</button>
@@ -3151,8 +3151,8 @@ function stopPresence(){
   online=[];paintOnline();
 }
 function paintOnline(){$("onlineCount").textContent="Online · "+online.length;if($("onlineDlg").open)renderOnline();}
-var ROLE_ORDER=["admin","topmanagement","projectmanager","manager","sectionhead","teamleader","senior","midsenior","engineera","coordinator","engineer"];
-function rolePlural(r){return {admin:"Admins",topmanagement:"Top management",projectmanager:"Project managers",manager:"Managers",sectionhead:"Section heads",teamleader:"Team leaders",senior:"Seniors",midsenior:"Mid Seniors",engineera:"Engineers A",coordinator:"Coordinators",engineer:"Engineers"}[r]||r;}
+var ROLE_ORDER=["admin","topmanagement","projectmanager","manager","controlmanager","sectionhead","teamleader","senior","midsenior","engineera","seniorcoordinator","coordinator","engineer"];
+function rolePlural(r){return {admin:"Admins",topmanagement:"Top management",projectmanager:"Project managers",manager:"Managers",sectionhead:"Section heads",teamleader:"Team leaders",senior:"Seniors",midsenior:"Mid Seniors",engineera:"Engineers A",seniorcoordinator:"Senior coordinators",controlmanager:"Control managers",coordinator:"Coordinators",engineer:"Engineers"}[r]||r;}
 function byRole(list,roleOf){
   return ROLE_ORDER.map(function(r){return {role:r,items:list.filter(function(x){return roleOf(x)===r;})};})
     .concat([{role:"",items:list.filter(function(x){return ROLE_ORDER.indexOf(roleOf(x))<0;})}]).filter(function(g){return g.items.length;});
@@ -3578,7 +3578,7 @@ function exportCsv(){
 
 /* ---------- users (admin) ---------- */
 function userMsg(ok,err){$("usersOk").textContent=ok||"";$("usersErr").textContent=err||"";}
-function loadUsers(){return run(sb.from("tt_users").select("email,full_name,role,engineer,discipline,active").order("email")).then(function(d){users=d||[];});}
+function loadUsers(){return run(sb.from("tt_users").select("email,full_name,role,role2,engineer,discipline,active").order("email")).then(function(d){users=d||[];});}
 function engOptions(sel,current){
   clear(sel);sel.append(h("option",{value:"",text:"Not linked"}));
   S.settings.engineers.forEach(function(e){sel.append(h("option",{value:e.name,text:e.name+" ("+discsOf(e).map(discCode).join("+")+")"}));});
@@ -3673,13 +3673,10 @@ function renderUsers(){
     pwBtn.addEventListener("click",function(){
       if(pw.hidden){pw.hidden=false;pwBtn.textContent="Save password";pw.focus();return;}
       setPassword(u,pw.value,function(){pw.value="";pw.hidden=true;pwBtn.textContent="Set password";});});
-    var cm=h("input",{type:"checkbox","aria-label":"Control Manager position for "+u.email,disabled:!isAdmin()});
-    cm.checked=allUserPerms.some(function(x){return x.perm==="ctrl_mgr"&&x.allow&&x.email.toLowerCase()===u.email.toLowerCase();});
-    cm.addEventListener("change",function(){var on=cm.checked;cm.disabled=true;
-      run(on?sb.from("tt_user_perms").upsert([{email:u.email,perm:"ctrl_mgr",allow:true}]):sb.from("tt_user_perms").delete().eq("email",u.email).eq("perm","ctrl_mgr")).then(function(){
-        allUserPerms=allUserPerms.filter(function(x){return !(x.perm==="ctrl_mgr"&&x.email.toLowerCase()===u.email.toLowerCase());});if(on)allUserPerms.push({email:u.email,perm:"ctrl_mgr",allow:true});
-        cm.disabled=false;toast(on?"Control Manager position added":"Control Manager position removed");},function(e){cm.checked=!on;cm.disabled=false;toast(writeError(e),true);});});
-    var cmLab=h("label",{"class":"u-cm",title:"An extra position next to the main one: can be assigned as control manager of a project"},cm," Control manager");
+    var r2=h("select",{"aria-label":"Second position for "+u.email,disabled:!isAdmin()||u.role==="admin"},h("option",{value:"",text:"— no second position —"}));
+    ROLE_PICK.filter(function(r){return r!=="admin"&&r!==u.role;}).forEach(function(r){r2.append(h("option",{value:r,text:roleName(r)}));});r2.value=u.role2||"";
+    r2.addEventListener("change",function(){userUpdate(u,{role2:r2.value||null});});
+    var cmLab=h("label",{"class":"u-cm",title:"A person can hold two positions: the permissions of both apply"},h("span",{text:"Also:"}),r2);
     var del=h("button",{class:"btn small danger",type:"button"},"Delete"),armed=false;
     del.addEventListener("click",function(){if(!armed){armed=true;del.textContent="Click again to delete";return;}userDelete(u);});
     tb.append(h("tr",null,
@@ -3706,10 +3703,10 @@ function openUsers(){
 }
 
 /* ---------- account + sign in ---------- */
-function paintAccount(){$("acctName").textContent=me?(me.full_name||me.email):"";$("acctRole").textContent=me?roleName(me.role):"";}
+function paintAccount(){$("acctName").textContent=me?(me.full_name||me.email):"";$("acctRole").textContent=me?roleNames(me):"";}
 function openAccount(){
   if(!me)return;
-  $("acctInfo").textContent=me.email+" · "+roleName(me.role)+(me.engineer?" · "+me.engineer:"")+(me.discipline?" · "+me.discipline:"");
+  $("acctInfo").textContent=me.email+" · "+roleNames(me)+(me.engineer?" · "+me.engineer:"")+(me.discipline?" · "+me.discipline:"");
   $("newPw").value="";$("pwErr").textContent="";$("pwErr").className="err";$("acctDlg").showModal();
 }
 function changeMyPassword(ev){
@@ -3739,7 +3736,7 @@ function leave(){
 function enter(session){
   var email=String((session&&session.user&&session.user.email)||"").toLowerCase();
   showAuth("note","Loading…");
-  return run(sb.from("tt_users").select("email,full_name,role,engineer,discipline,active").eq("email",email).maybeSingle()).then(function(row){
+  return run(sb.from("tt_users").select("email,full_name,role,role2,engineer,discipline,active").eq("email",email).maybeSingle()).then(function(row){
     if(!row||!row.active){me=null;showAuth("blocked",email+" is not activated for this tracker. Ask the admin to add it under Users.");return null;}
     me=row;S.tasksLoaded=false;S.settingsLoaded=false;S.conn="wait";showApp();startPresence();startReminders();startMotd();startTick();loadReview();startLive();loadAtt();
     lastFull=Date.now();return loadAll().then(function(){subscribe();startBc();startPR();loadDeliv();loadFb();loadChats();loadProj();loadCtrlMine();loadTeam();if(S.view==="kpi")loadKpi();});
@@ -5118,8 +5115,8 @@ function delAtt(){
   run(sb.rpc("tt_att_delete",{p_id:e.s.id})).then(function(){$("attDlg").close();toast("Deleted.");return loadAtt();}).catch(function(er){$("attErr").textContent=writeError(er);}).then(function(){$("attDel").textContent="Delete";});
 }
 /* ---------- roles (v31): follow-only managers, section heads, coordinators ---------- */
-var WORKERS=["engineer","coordinator"],VIEWERS=["projectmanager","topmanagement"];
-var ROLE_PICK=["engineer","engineera","coordinator","midsenior","senior","teamleader","sectionhead","projectmanager","topmanagement","admin"];
+var WORKERS=["engineer","coordinator","seniorcoordinator"],VIEWERS=["projectmanager","topmanagement"];
+var ROLE_PICK=["engineer","engineera","coordinator","seniorcoordinator","midsenior","senior","teamleader","sectionhead","controlmanager","projectmanager","topmanagement","admin"];
 LEADS=["sectionhead","teamleader","senior","midsenior","engineera"];
 function isWorkerRole(r){return WORKERS.indexOf(r)>=0;}
 function isViewer(){return !!me&&VIEWERS.indexOf(me.role)>=0;}
@@ -5129,7 +5126,8 @@ function editAll(){return canEditAll()||isViewer();}
 function isEng(){return !!me&&isWorkerRole(me.role);}
 function canEdit(t){return canEditAll()||(isTL()&&t.discipline===me.discipline)||(isEng()&&!!me.engineer&&t.engineer===me.engineer);}
 function roleName(r){return {admin:"Admin",topmanagement:"Top management",projectmanager:"Project manager",manager:"Manager",sectionhead:"Section head",teamleader:"Team leader",
-  senior:"Senior",midsenior:"Mid Senior",engineera:"Engineer A",coordinator:"Coordinator",engineer:"Engineer"}[r]||r||"";}
+  senior:"Senior",midsenior:"Mid Senior",engineera:"Engineer A",coordinator:"Coordinator",seniorcoordinator:"Senior coordinator",controlmanager:"Control manager",engineer:"Engineer"}[r]||r||"";}
+function roleNames(u){return roleName(u.role)+(u.role2?" + "+roleName(u.role2):"");}
 function inDisc(e,d){return !!e&&!!d&&(e.discipline===d||(e.also||[]).indexOf(d)>=0);}
 function discsOf(e){return e?[e.discipline].concat(e.also||[]).filter(Boolean):[];}
 function discLabel(list){list=(list||[]).filter(Boolean);return list.length>=DISC.length?"All disciplines":list.map(titleCase).join(" + ");}
@@ -5250,7 +5248,7 @@ function openBc(focusId){
   $("bcErr").textContent="";$("bcForm").hidden=!canAnnounce();renderBcDraft();renderBcList(focusId);$("bcDlg").showModal();
   if(!focusId&&canAnnounce())setTimeout(function(){try{$("bcMsg").focus();}catch(e){}},0);
 }
-var BC_ROLES=["engineer","engineera","coordinator","midsenior","senior","teamleader","sectionhead","manager","projectmanager","topmanagement","admin"],bcRoles={};
+var BC_ROLES=["engineer","engineera","coordinator","seniorcoordinator","controlmanager","midsenior","senior","teamleader","sectionhead","manager","projectmanager","topmanagement","admin"],bcRoles={};
 function renderBcRoles(){var host=clear($("bcRoles"));
   var all=h("button",{type:"button","class":"bc-rchip"+(Object.keys(bcRoles).length?"":" on"),"aria-pressed":String(!Object.keys(bcRoles).length),onclick:function(){bcRoles={};renderBcRoles();}},"All positions");host.append(all);
   BC_ROLES.forEach(function(r){var on=!!bcRoles[r];host.append(h("button",{type:"button","class":"bc-rchip"+(on?" on":""),"aria-pressed":String(on),onclick:function(){if(on)delete bcRoles[r];else bcRoles[r]=1;renderBcRoles();}},rolePlural(r)));});
@@ -5996,23 +5994,23 @@ var PERMS=[
     ["kpi_mgr","KPI · Direct manager part","For people below them in their discipline"],
     ["kpi_top","KPI · Top / PM part","Fill the top management part"],
     ["kpi_send","KPI · Send to the person","Share a finished KPI form with the person"]]]];
-var PERM_ROLES=["manager","projectmanager","topmanagement","sectionhead","teamleader","senior","midsenior","engineera","coordinator","engineer"];
+var PERM_ROLES=["manager","projectmanager","topmanagement","controlmanager","sectionhead","teamleader","senior","midsenior","engineera","seniorcoordinator","coordinator","engineer"];
 var LEADS4=["sectionhead","teamleader","senior","midsenior","engineera"];
 var PERM_SHORT={tab_dash:"Team dash.",see_free:"Available now",see_online:"Online list",export_data:"Export",view_all:"All disc.",mgmt_dash:"Mgmt dash.",add_tasks:"Give tasks",
   edit_tasks:"Edit tasks",manage_rows:"Correct hours",review_page:"My review",ping:"Alert",announce:"Announce",att_view_team:"Team attend.",att_correct:"Fix attend.",
   approve_requests:"Approve leave",clock_in:"Clock in",deliv_view:"TIDP",deliv_manage:"Manage TIDP",kpi_hr:"KPI HR",kpi_mgr:"KPI mgr",kpi_top:"KPI top",kpi_send:"KPI send",proj_view:"Projects",proj_manage:"Manage projects"};
-var ALLROLES=["manager","projectmanager","topmanagement"].concat(["sectionhead","teamleader","senior","midsenior","engineera"],["coordinator","engineer"]);
+var ALLROLES=["manager","projectmanager","topmanagement"].concat(["sectionhead","teamleader","senior","midsenior","engineera"],["seniorcoordinator","coordinator","engineer"]);
 var PERM_DEF={tab_dash:ALLROLES,see_free:["manager","projectmanager","topmanagement","sectionhead","teamleader","senior","midsenior","engineera"],
   see_online:["manager","projectmanager","topmanagement","sectionhead","teamleader","senior","midsenior","engineera"],export_data:ALLROLES,view_all:["manager","projectmanager","topmanagement"],mgmt_dash:["manager","projectmanager","topmanagement"],add_tasks:LEADS4,
   edit_tasks:["manager"].concat(LEADS4),manage_rows:LEADS4,review_page:LEADS4,ping:["manager"].concat(LEADS4),announce:["projectmanager","topmanagement"].concat(LEADS4),
-  att_view_team:["manager","projectmanager","topmanagement"].concat(LEADS4),att_correct:LEADS4,approve_requests:LEADS4,clock_in:LEADS4.concat(["coordinator","engineer"]),
+  att_view_team:["manager","projectmanager","topmanagement"].concat(LEADS4),att_correct:LEADS4,approve_requests:LEADS4,clock_in:LEADS4.concat(["seniorcoordinator","coordinator","engineer"]),
   deliv_view:["manager","projectmanager","topmanagement"].concat(LEADS4),deliv_manage:LEADS4,
   kpi_hr:["manager"],kpi_mgr:LEADS4,kpi_top:["projectmanager","topmanagement"],kpi_send:["projectmanager","topmanagement"],
   proj_view:["manager","projectmanager","topmanagement"],proj_manage:["manager","projectmanager"],ctrl_mgr:[]};
 var myPerms={},allUserPerms=[];
 function permCfg(){try{var j=JSON.parse((S.cfg||{}).perms||"null");return j&&typeof j==="object"?j:{};}catch(e){return {};}}
 function roleCan(role,perm,cfg){if(role==="admin")return true;cfg=cfg||permCfg();if(cfg[role]&&typeof cfg[role][perm]==="boolean")return cfg[role][perm];return (PERM_DEF[perm]||[]).indexOf(role)>=0;}
-function can(perm){if(!me)return false;if(me.role==="admin")return true;if(typeof myPerms[perm]==="boolean")return myPerms[perm];return roleCan(me.role,perm);}
+function can(perm){if(!me)return false;if(me.role==="admin")return true;if(typeof myPerms[perm]==="boolean")return myPerms[perm];return roleCan(me.role,perm)||(!!me.role2&&roleCan(me.role2,perm));}
 function inScope(d){return can("view_all")||myDiscs().indexOf(d)>=0;}
 function loadMyPerms(){if(!sb||!me)return Promise.resolve();
   return run(sb.from("tt_user_perms").select("email,perm,allow")).then(function(d){myPerms={};allUserPerms=(d||[]).map(function(x){return {email:String(x.email),perm:String(x.perm),allow:!!x.allow};});
@@ -7396,7 +7394,7 @@ function setAllRows(rows,open){rows.forEach(function(t){if(roundsOf(t).length)ro
 
 /* ---------- a task for yourself (anyone who gives tasks) ---------- */
 function syncKind(){
-  var self=!!me&&!!me.engineer&&$("f-engineer").value===me.engineer,okRole=!!me&&(isLeadRole(me.role)||me.role==="coordinator"||isAdmin()),show=okRole&&(self||(!!editing&&!!editing.kind&&editing.kind!=="task"));
+  var self=!!me&&!!me.engineer&&$("f-engineer").value===me.engineer,okRole=!!me&&(isLeadRole(me.role)||me.role==="coordinator"||me.role==="seniorcoordinator"||isAdmin()),show=okRole&&(self||(!!editing&&!!editing.kind&&editing.kind!=="task"));
   $("kindField").hidden=!show;if(!show)$("f-kind").value="task";
   var k=$("f-kind").value;$("f-task").placeholder=k==="other"?"Write what it is":k==="review"?"Review of … (add detail if you want)":k==="meeting"?"Meeting about … (add detail if you want)":"Start typing. Tasks done before in this discipline appear as suggestions";
 }
